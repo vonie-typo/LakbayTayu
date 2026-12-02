@@ -216,7 +216,11 @@ function renderTrip(){
     chips.push(`<span class="chip">${escapeHtml(CFG.paces.find(p => p.key === PROFILE.pace).label)} pace</span>`);
     if(PROFILE.dietary.length) chips.push(`<span class="chip diet">Food: ${escapeHtml(dietLabels(PROFILE.dietary).join(', '))}</span>`);
   }
-  document.getElementById('trip-header').innerHTML = `<div class="chip-row trip-head-chips">${chips.join('')}</div>`;
+  if(t.ended_early) chips.push('<span class="chip ended">Ended early</span>');
+  // "End trip early" only while the trip is in progress (it has started and is not completed yet)
+  const inProgress = t.status === 'upcoming' && t.start <= isoDate(new Date());
+  document.getElementById('trip-header').innerHTML = `<div class="chip-row trip-head-chips">${chips.join('')}${
+    inProgress ? '<button class="end-trip-btn" onclick="endTripEarly()">End trip early</button>' : ''}</div>`;
 
   document.querySelectorAll('#trip-tabs span').forEach(s => s.classList.toggle('active', s.dataset.tab === tripTab));
   document.querySelectorAll('.trip-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + tripTab));
@@ -233,6 +237,14 @@ function setTripTab(tab){
 }
 
 // calls the API, swaps in the fresh trip data, redraws; returns true on success
+async function endTripEarly(){
+  const t = TRIP.trip;
+  if(!confirm(`End "${t.name}" today? It will be marked Completed and move to Past trips. ` +
+              'Activities planned after today stay saved but no longer show in the itinerary.')) return;
+  const ok = await tripCall('update/', { end_early: true });
+  if(ok) renderTripReminder();
+}
+
 async function tripCall(path, payload){
   try{
     const data = await apiFetch(TRIPS_URL + TRIP.trip.id + '/' + path, 'POST', payload);

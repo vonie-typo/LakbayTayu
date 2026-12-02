@@ -1422,3 +1422,13 @@
 .admin-switch-btn:hover{ color:#fff; border-color:var(--lime-soft); background:rgba(169,224,108,.08); }
 .admin-switch.highlight .admin-switch-btn{ color:#04382f; background:var(--lime-soft); border-color:var(--lime-soft); }
 @media (max-width:899px){ .admin-switch{ margin-top:14px; } }
+
+/* ---------- trip header: end a trip early ---------- */
+.end-trip-btn{
+  margin-left:auto; border:1.5px solid var(--orange); background:transparent; color:#ffb07f; cursor:pointer;
+  border-radius:999px; padding:6px 14px; font:700 12px 'Poppins',sans-serif;
+}
+.end-trip-btn:hover{ background:var(--orange); color:#fff; }
+.chip.ended{ color:#ffb07f; border-color:rgba(242,121,60,.45); }
+#phoneApp.light-mode .end-trip-btn{ color:#b4501c; }
+#phoneApp.light-mode .chip.ended{ color:#b4501c; }

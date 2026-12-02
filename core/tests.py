@@ -1327,3 +1327,51 @@ class DesktopOnlyAdminTests(TestCase):
         self.assertNotIn('admin-switch-btn', phone)
         self.assertIn('admin-switch-btn', desktop)
         self.assertNotIn('not shown on phones', desktop)               # template comments stay hidden
+
+
+class EndTripEarlyTests(TestCase):
+    """A trip in progress can be ended early: the end date becomes today and it is Completed at once."""
+
+    def setUp(self):
+        self.user = User.objects.create_user('ana@example.com', 'ana@example.com', PASSWORD)
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+
+    def _trip(self, starts_in, nights):
+        start = self.today + timedelta(days=starts_in)
+        return Trip.objects.create(user=self.user, name='Test trip', destination='Bohol', destination_key='bohol',
+                                   start_date=start, end_date=start + timedelta(days=nights))
+
+    def _end(self, trip):
+        return self.client.post(reverse('trip_update', args=[trip.pk]), data=json.dumps({'end_early': True}),
+                                content_type='application/json')
+
+    def test_trip_in_progress_ends_today_and_is_completed(self):
+        trip = self._trip(-2, 5)
+        response = self._end(trip)
+        self.assertEqual(response.status_code, 200)
+        data = response.json()['trip']
+        self.assertEqual(data['status'], 'completed')
+        self.assertTrue(data['ended_early'])
+        trip.refresh_from_db()
+        self.assertEqual(trip.end_date, self.today)
+
+    def test_trip_not_started_cannot_end_early(self):
+        trip = self._trip(3, 2)
+        response = self._end(trip)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('has not started', response.json()['error'])
+        trip.refresh_from_db()
+        self.assertFalse(trip.ended_early)
+
+    def test_completed_trip_cannot_end_again(self):
+        trip = self._trip(-10, 2)
+        self.assertEqual(self._end(trip).status_code, 400)
+
+    def test_cannot_end_someone_elses_trip(self):
+        other = User.objects.create_user('ben@example.com', 'ben@example.com', PASSWORD)
+        trip = Trip.objects.create(user=other, name='Ben trip', destination='Cebu', start_date=self.today,
+                                   end_date=self.today + timedelta(days=3))
+        self.assertEqual(self._end(trip).status_code, 404)
+        trip.refresh_from_db()
+        self.assertFalse(trip.ended_early)

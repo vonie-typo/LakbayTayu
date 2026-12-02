@@ -15,6 +15,7 @@ from django.db.models import Sum
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.templatetags.static import static
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from . import login_limits
@@ -297,6 +298,7 @@ def _trip_dict(trip, spent=None):
         'origin_key': next((g['key'] for g in GATEWAYS if g['name'] == trip.origin_name), ''),
         'dest': {'name': dest['name'], 'lat': dest['lat'], 'lng': dest['lng']} if dest else None,
         'spent': _money_out(spent),
+        'ended_early': trip.ended_early,
     }
 
 
@@ -308,6 +310,17 @@ def _ensure_owner_member(trip):
     """Every trip has at least its owner as a cost-sharing member (older trips get theirs on first open)."""
     if not trip.members.exists():
         TripMember.objects.create(trip=trip, name=_owner_name(trip.user), is_owner=True)
+
+
+def _end_early(trip):
+    """Finish a trip that is in progress today: the end date becomes today and it is Completed at once."""
+    today = timezone.localdate()
+    if trip.status == 'completed':
+        raise Invalid('This trip is already completed.')
+    if trip.start_date > today:
+        raise Invalid('This trip has not started yet. Delete it instead if you are not going.')
+    trip.end_date = min(trip.end_date, today)
+    trip.ended_early = True
 
 
 def _apply_origin(trip, key):
@@ -692,6 +705,8 @@ def trip_update(request, pk):
             trip.budget = _money(data.get('budget'), 'Budget')
         if 'origin_key' in data:
             _apply_origin(trip, data.get('origin_key'))
+        if data.get('end_early') is True:
+            _end_early(trip)
     except Invalid as exc:
         return _bad(str(exc))
     trip.save()

@@ -15,7 +15,7 @@ A mobile-style travel app for discovering destinations in the Philippines, built
   - **Bookings hub**: flights, hotels, car rentals and tours with confirmation numbers, check-in/out times, cost, and booking links.
     A new hotel booking suggests the hotels near the trip's destination; tapping one fills in its name and address
   - **Budget & expenses**: estimated vs actual, category breakdown, budget limit, and group splitting with a "settle up" summary
-- Trip history and a packing checklist
+- Trip history and a packing checklist. Trips become **Completed** automatically the day after their end date; a trip in progress can be finished with **End trip early** (end date becomes today, labelled "Ended early")
 - **Trip reminders in the app:** every upcoming trip shows a countdown ("Starts in 3 days", "Day 2 of 5"), and during
   the 7 days before a trip a reminder banner appears on Home with View trip and Packing list buttons. It can be hidden
   for the day, or turned off with "Trip reminders on Home" in Settings. (No emails or phone notifications.)

@@ -52,6 +52,7 @@ class Trip(models.Model):
     origin_lat = models.FloatField(null=True, blank=True)
     origin_lng = models.FloatField(null=True, blank=True)
     budget = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)   # PHP
+    ended_early = models.BooleanField(default=False)   # the traveler pressed "End trip early"
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -59,8 +60,8 @@ class Trip(models.Model):
 
     @property
     def status(self):
-        """Computed from the dates every time, so it can never go stale."""
-        return 'completed' if self.end_date < timezone.localdate() else 'upcoming'
+        """Computed from the dates every time, so it can never go stale (or ended early by the traveler)."""
+        return 'completed' if self.ended_early or self.end_date < timezone.localdate() else 'upcoming'
 
     def __str__(self):
         return f'{self.name} ({self.start_date} to {self.end_date})'
