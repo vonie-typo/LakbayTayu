@@ -1,0 +1,14 @@
+{% extends 'core/manage/base.html' %}
+{% block title %}Delete tip{% endblock %}
+{% block content %}
+<div class="panel confirm">
+  <h1>Delete the {{ tip.tag }} tip?</h1>
+  <p class="soft">{{ tip.text }}</p>
+  {% if tip.is_live %}<p class="hint">Not sure? <strong>Move it to Draft</strong> to hide it from the app without losing it.</p>{% endif %}
+  <form method="post" class="form-actions">
+    {% csrf_token %}
+    <button class="btn danger solid" type="submit">Yes, delete</button>
+    <a class="btn ghost" href="{% url 'tip_list' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends 'core/manage/base.html' %}
+{% block title %}Delete {{ dest.name }}{% endblock %}
+{% block content %}
+<div class="panel confirm">
+  <h1>Delete {{ dest.name }}?</h1>
+  <p>This removes <strong>{{ dest.name }}</strong> ({{ dest.place }}) from the app for good.</p>
+  <ul>
+    <li>{{ saved_count }} user{{ saved_count|pluralize }} {{ saved_count|pluralize:"has,have" }} it in Saved. Those entries will be removed.</li>
+    <li>{{ trip_count }} trip{{ trip_count|pluralize }} {{ trip_count|pluralize:"uses,use" }} it. Trips stay, but lose the built-in map pin and ideas.</li>
+  </ul>
+  {% if dest.is_live %}<p class="hint">Not sure? <strong>Move to Draft</strong> hides it from the app without losing anything.</p>{% endif %}
+  <form method="post" class="form-actions">
+    {% csrf_token %}
+    <button class="btn danger solid" type="submit">Yes, delete</button>
+    <a class="btn ghost" href="{% url 'dest_list' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

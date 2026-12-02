@@ -1,0 +1,46 @@
+{% extends 'core/manage/base.html' %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Account</p>
+    <h1>Settings</h1>
+    <p class="sub">Signed in as <strong>{{ request.user.username }}</strong>{% if request.user.last_login %} &middot; last login {{ request.user.last_login|date:"M j, Y, g:i A" }}{% endif %}</p>
+  </div>
+</div>
+
+<form method="post" class="panel form" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="which" value="profile">
+  <h2 class="form-title">Profile</h2>
+  <p class="help">You log in with your <strong>username</strong> ({{ request.user.username }}) or your email. The display name is only used in the dashboard greeting.</p>
+  <div class="grid">
+    {% for f in profile_form %}
+    <div class="field">
+      <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+      {{ f }}
+      {% for e in f.errors %}<p class="err">{{ e }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="form-actions"><button class="btn primary" type="submit">Save profile</button></div>
+</form>
+
+<form method="post" class="panel form" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="which" value="password">
+  <h2 class="form-title">Change password</h2>
+  {% if password_form.non_field_errors %}{% for e in password_form.non_field_errors %}<p class="err">{{ e }}</p>{% endfor %}{% endif %}
+  <div class="grid">
+    {% for f in password_form %}
+    <div class="field {% if forloop.first %}full{% endif %}">
+      <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+      {{ f }}
+      {% for e in f.errors %}<p class="err">{{ e }}</p>{% endfor %}
+      {% if f.help_text %}<div class="help">{{ f.help_text }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="form-actions"><button class="btn primary" type="submit">Change password</button></div>
+</form>
+{% endblock %}

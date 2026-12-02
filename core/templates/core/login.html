@@ -1,0 +1,38 @@
+{% extends 'core/auth_base.html' %}
+{% load static %}
+
+{% block title %}Login{% endblock %}
+
+{% block auth_content %}
+        <div class="logo-dot"></div>
+        <div class="auth-title">Lakbay<br>Tayu</div>
+        <div class="auth-sub">Focused on discovering local destinations in the Philippines.</div>
+
+        <form method="POST" style="margin-top:110px;">
+          {% csrf_token %}
+          <div class="field">
+            <label for="id_email">EMAIL</label>
+            {# autocomplete off + data-fresh: the form opens empty, never pre-filled with a saved login #}
+            <input type="text" id="id_email" name="email" required autofocus autocomplete="off" data-fresh>
+          </div>
+          <div class="field">
+            <label for="id_password">PASSWORD</label>
+            {% comment %}
+              A text box shown as dots (class pw-mask) instead of type="password": Chrome ignores autocomplete="off"
+              on password boxes and keeps offering every login saved for this address. Without a password box it
+              does not see a login form, so it offers none.
+            {% endcomment %}
+            <input type="text" id="id_password" name="password" class="pw-mask" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-fresh>
+          </div>
+          <div class="forgot-row"><a href="{% url 'password_reset' %}">Forgot password?</a></div>
+          {% for message in messages %}
+          <div class="{% if message.tags == 'success' %}auth-success{% else %}auth-error{% endif %} show">{{ message }}</div>
+        {% endfor %}
+          <button type="submit" class="btn-primary">Log in</button>
+        </form>
+
+        {% if admin_blocked %}<div class="auth-footer"><a href="{% url 'admin_login' %}">Go to the admin login &rarr;</a></div>{% endif %}
+        <div class="auth-footer">Don't have an account? <a href="{% url 'signup' %}">Sign up</a></div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'core/fresh-login.js' %}?v=20261202"></script>{% endblock %}

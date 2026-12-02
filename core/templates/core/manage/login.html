@@ -1,0 +1,32 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin login · LakbayTayu</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'core/Images/logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'core/manage.css' %}?v=20261202b">
+</head>
+<body class="login-page">
+  <div class="login-card">
+    <div class="login-brand"><img class="logo" src="{% static 'core/Images/logo.svg' %}" alt=""> Admin</div>
+    <h1>Admin login</h1>
+    <p class="sub">Log in with an admin account to manage LakbayTayu.</p>
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    {% if messages %}{% for m in messages %}<div class="flash {{ m.tags }}">{{ m }}</div>{% endfor %}{% endif %}
+    <form method="post" class="login-form">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <label for="id_username">Username or email</label>
+      {# opens empty: a username is only kept when the server shows it again after a failed try #}
+      <input type="text" id="id_username" name="username" value="{{ username }}" autocomplete="off" required autofocus{% if not username %} data-fresh{% endif %}>
+      <label for="id_password">Password</label>
+      {# shown as dots, but not type="password", so Chrome does not offer saved logins here (see core/login.html) #}
+      <input type="text" id="id_password" name="password" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required data-fresh>
+      <button class="btn primary wide" type="submit">Log in</button>
+    </form>
+    <p class="login-foot"><a href="{% url 'login' %}">&larr; Back to the app</a></p>
+  </div>
+  <script src="{% static 'core/fresh-login.js' %}?v=20261202"></script>
+</body>
+</html>

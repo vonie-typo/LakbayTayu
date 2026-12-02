@@ -1,0 +1,37 @@
+{% extends 'core/manage/base.html' %}
+{% block title %}{% if tip %}Edit tip{% else %}Add tip{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% if tip %}Edit tip{% else %}Add tip{% endif %}</h1>
+    <p class="sub">{% if tip %}Changes show in the app right away if the tip is Live.{% else %}New tips start as Draft, so you can review them before they appear in the app.{% endif %}</p>
+  </div>
+  <a class="btn ghost" href="{% url 'tip_list' %}">&larr; Back to list</a>
+</div>
+
+<form method="post" class="panel form" novalidate>
+  {% csrf_token %}
+  <div class="grid">
+    {% for f in form %}
+    {% if f.name == 'status' %}
+    <div class="field full">
+      <label>{{ f.label }}</label>
+      <div class="radios">{% for r in f %}<label class="radio">{{ r.tag }} <span>{{ r.choice_label }}</span></label>{% endfor %}</div>
+      {% for e in f.errors %}<p class="err">{{ e }}</p>{% endfor %}
+    </div>
+    {% else %}
+    <div class="field full">
+      <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+      {{ f }}
+      {% if f.help_text %}<p class="help">{{ f.help_text }}</p>{% endif %}
+      {% for e in f.errors %}<p class="err">{{ e }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  <div class="form-actions">
+    <button class="btn primary" type="submit">{% if tip %}Save changes{% else %}Add tip{% endif %}</button>
+    <a class="btn ghost" href="{% url 'tip_list' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

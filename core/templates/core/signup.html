@@ -1,0 +1,28 @@
+{% extends 'core/auth_base.html' %}
+
+{% block title %}Sign Up{% endblock %}
+
+{% block auth_content %}
+        <div class="auth-top">
+          <span class="back" onclick="location.href='{% url 'login' %}'">&#8592;</span>
+          <div style="flex:1"></div>
+          <div class="logo-dot"></div>
+        </div>
+        <div class="auth-center-title">Sign Up</div>
+        <div class="auth-center-sub">Sign up to continue</div>
+
+        <form method="POST">
+          {% csrf_token %}
+          {# autocomplete: tells the browser this is a NEW account, so it does not fill in a saved login here #}
+          <div class="field"><label>NAME</label><input type="text" name="name" value="{{ name }}" autocomplete="off"></div>
+          <div class="field"><label>EMAIL</label><input type="email" name="email" value="{{ email }}" autocomplete="email"></div>
+          <div class="field"><label>PASSWORD</label><input type="password" name="password" autocomplete="new-password"></div>
+          <div class="field"><label>CONFIRM PASSWORD</label><input type="password" name="confirm" autocomplete="new-password"></div>
+          {% for message in messages %}
+          <div class="{% if message.tags == 'success' %}auth-success{% else %}auth-error{% endif %} show">{{ message }}</div>
+        {% endfor %}
+          <button type="submit" class="btn-primary">Sign up</button>
+        </form>
+
+        <div class="auth-footer">Already have an account? <a href="{% url 'login' %}">Sign in</a></div>
+{% endblock %}

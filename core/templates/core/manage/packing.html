@@ -1,0 +1,52 @@
+{% extends 'core/manage/base.html' %}
+{% block title %}Packing List{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Manage</p>
+    <h1>Packing List</h1>
+    <p class="sub">{{ total }} total &middot; {{ live }} live &middot; {{ draft }} draft. Live items make up the Packing Checklist on the Travel Tips screen.</p>
+  </div>
+  <a class="btn primary" href="{% url 'pack_add' %}">+ Add item</a>
+</div>
+
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search items">
+  <select name="status" onchange="this.form.submit()">
+    <option value="">All statuses</option>
+    <option value="live"{% if status == 'live' %} selected{% endif %}>Live</option>
+    <option value="draft"{% if status == 'draft' %} selected{% endif %}>Draft</option>
+  </select>
+  <button class="btn" type="submit">Search</button>
+  {% if q or status %}<a class="btn ghost" href="{% url 'pack_list' %}">Clear</a>{% endif %}
+</form>
+
+<section class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Item</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+        {% for i in items %}
+        <tr>
+          <td><strong>{{ i.label }}</strong></td>
+          <td>
+            <form method="post" action="{% url 'pack_toggle' i.pk %}" class="inline">
+              {% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+              <button class="pill {{ i.status }}" type="submit" title="Click to switch to {% if i.is_live %}Draft{% else %}Live{% endif %}">{{ i.get_status_display }}</button>
+            </form>
+          </td>
+          <td class="right">
+            <span class="icons">
+              <a class="icon-btn" href="{% url 'pack_edit' i.pk %}" title="Edit"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 7l3 3"/></svg></a>
+              <a class="icon-btn" href="{% url 'pack_delete' i.pk %}" title="Delete"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></a>
+            </span>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="empty">{% if q or status %}No items match your search.{% else %}No packing items yet. Add the first one.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

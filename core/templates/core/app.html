@@ -1,0 +1,407 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}LakbayTayu{% endblock %}
+
+{# LakbayTayu uses its own styles.css, so switch Bootstrap off here #}
+{% block bootstrap_css %}{% endblock %}
+{% block bootstrap_js %}{% endblock %}
+
+{% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261202c">
+{% endblock %}
+
+{% block content %}
+<div class="stage">
+
+  <!-- ================= MOBILE APP ================= -->
+  <div class="phone" id="phoneApp">
+    <div class="notch"></div>
+
+    <!-- HOME -->
+    <div class="screen active" id="screen-home">
+      <div class="topbar">
+        <div class="brand"><span class="dot"></span> LakbayTayu</div>
+      </div>
+      <div class="navlinks" id="navlinks-home"></div>
+      <div class="scroll">
+        <div class="hero-img"><img src="{% static 'core/Images/logo-full.svg' %}" alt="LakbayTayu - Your Journey Together"></div>
+        <div class="home-title">Discover your next<br>destination</div>
+        <div class="home-btn-row">
+          <button class="explore-btn" onclick="showScreen('places')">Explore Now</button>
+          <button class="plan-btn" onclick="openPlanner()">Plan a Trip</button>
+        </div>
+        <div class="section-title">Top 5 in the Philippines</div>
+        <div class="dest-row top-row">
+          {% for d in popular %}
+          <div class="dest-card" onclick="openDetail('{{ d.key }}')">
+            <div class="dest-img">
+              {% if d.img %}<div class="slides" data-slides>{% for u in d.imgs %}<img src="{{ u }}" alt="{% if forloop.first %}{{ d.name }}{% endif %}" class="{% if forloop.first %}active{% endif %}"{% if not forloop.first %} loading="lazy"{% endif %}>{% endfor %}</div>{% else %}<div class="img-ph cat-{{ d.category }}">{{ d.name }}</div>{% endif %}
+              <b class="rank">{{ forloop.counter }}</b>
+            </div>
+            <span>{{ d.home_label }}</span>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="section-title">Your next trip</div>
+        <div id="home-upcoming-trip"></div>
+
+        <div class="section-title">Quick actions</div>
+        <div class="quick-actions">
+          <div class="quick-action" onclick="showScreen('saved')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 8.6c0 5.4-8.8 11.4-8.8 11.4S3.2 14 3.2 8.6a8.8 8.8 0 0117.6 0z"/><circle cx="12" cy="9" r="2.6"/></svg>
+            <span>Saved</span>
+          </div>
+          <div class="quick-action" onclick="showScreen('history')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
+            <span>Trip History</span>
+          </div>
+          <div class="quick-action" onclick="openPlanner()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Plan a Trip</span>
+          </div>
+          <div class="quick-action" onclick="showScreen('settings')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.9 2.9l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.9-2.9l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.6-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.6-1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.9-2.9l.1.1a1.7 1.7 0 001.9.3H9.4a1.7 1.7 0 001-1.6V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.6 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.9 2.9l-.1.1a1.7 1.7 0 00-.3 1.9V9.4a1.7 1.7 0 001.6 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.6 1z"/></svg>
+            <span>Settings</span>
+          </div>
+        </div>
+
+        <div class="section-title">Tip of the day</div>
+        <div class="tip-card" id="home-tip-card"></div>
+      </div>
+      <div class="bottomnav" id="bottomnav-home"></div>
+    </div>
+
+    <!-- PLACES -->
+    <div class="screen" id="screen-places">
+      <div class="topbar">
+        <div class="brand"><span class="dot"></span> LakbayTayu</div>
+      </div>
+      <div class="navlinks" id="navlinks-places"></div>
+      <div class="scroll">
+        <div class="places-title">Destinations</div>
+        <div class="places-search-row">
+          <input type="text" id="places-search" placeholder="Search destinations..." oninput="filterPlaces()">
+        </div>
+        <div class="places-filters" id="places-filters">
+          <span class="chip-filter active" data-cat="all" onclick="setPlacesCat(this)">All</span>
+          {% for c in categories %}<span class="chip-filter" data-cat="{{ c.key }}" onclick="setPlacesCat(this)">{{ c.label }}</span>
+          {% endfor %}
+        </div>
+        <div class="places-grid" id="places-grid">
+          {% for d in destinations %}
+          <div class="place-tile" data-cat="{{ d.category }}" data-name="{{ d.key }}" data-wiki="{{ d.wiki }}" onclick="openDetail('{{ d.key }}')">
+            {% if d.img %}<div class="slides" data-static><img src="{{ d.img }}" alt="{{ d.name }}" class="active" loading="lazy"></div>{% else %}<div class="img-ph cat-{{ d.category }}"></div>{% endif %}
+            <div class="tile-caption"><h5>{{ d.name }}</h5><span>{{ d.place }} · {{ d.category_label }}</span></div>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="places-empty" id="places-empty" style="display:none;">No destinations match your search.</p>
+      </div>
+      <div class="bottomnav" id="bottomnav-places"></div>
+    </div>
+
+    <!-- TIPS -->
+    <div class="screen" id="screen-tips">
+      <div class="topbar">
+        <div class="brand"><span class="dot"></span> LakbayTayu</div>
+      </div>
+      <div class="navlinks" id="navlinks-tips"></div>
+      <div class="scroll">
+        <div class="tips-title">Travel Tips</div>
+        <div style="height:6px"></div>
+        {% for t in tips %}<div class="tip-card"><span class="tag">{{ t.tag }}</span><p>{{ t.text }}</p></div>
+        {% empty %}<p class="empty-note">No travel tips yet. Check back soon.</p>
+        {% endfor %}
+
+        {% if packing %}
+        <div class="section-title" style="margin-top:8px;">Packing Checklist</div>
+        <div class="checklist-progress" id="checklist-progress"></div>
+        <div class="checklist" id="packing-checklist"></div>
+        <div style="padding:0 20px 24px;">
+          <button class="checklist-reset" onclick="resetChecklist()">Reset checklist</button>
+        </div>
+        {% endif %}
+      </div>
+      <div class="bottomnav" id="bottomnav-tips"></div>
+    </div>
+
+    <!-- PROFILE -->
+    <div class="screen" id="screen-profile">
+      <div class="topbar">
+        <div class="brand"><span class="dot"></span> LakbayTayu</div>
+      </div>
+      <div class="navlinks" id="navlinks-profile"></div>
+      <div class="scroll">
+        <div class="profile-wrap">
+          <div class="avatar" aria-hidden="true">{{ user.first_name|default:user.username|first|upper }}</div>
+          <h3 id="profile-name">{{ user.first_name|default:user.username }}</h3>
+          <span id="profile-email">{{ user.email }}</span>
+          <div class="profile-menu">
+            <div class="profile-item" onclick="openTraveler()">Traveler Profile &amp; Preferences</div>
+            <div class="profile-item" onclick="showScreen('saved')">Saved Destinations</div>
+            <div class="profile-item" onclick="showScreen('history')">Trip History</div>
+          </div>
+          <form method="POST" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="logout-btn">Log out</button>
+          </form>
+        </div>
+      </div>
+      <div class="bottomnav" id="bottomnav-profile"></div>
+    </div>
+
+    <!-- SAVED DESTINATIONS -->
+    <div class="screen" id="screen-saved">
+      <div class="subpage-top">
+        <span class="back" onclick="goBack()">&#8592;</span>
+        <h2>Saved Destinations</h2>
+      </div>
+      <div class="scroll" id="saved-list"></div>
+      <div class="bottomnav" id="bottomnav-saved"></div>
+    </div>
+
+    <!-- TRIP HISTORY -->
+    <div class="screen" id="screen-history">
+      <div class="subpage-top">
+        <span class="back" onclick="goBack()">&#8592;</span>
+        <h2>Trip History</h2>
+        <span class="add-trip-btn" onclick="openPlanTrip()" title="Plan a trip">+</span>
+      </div>
+      <div class="scroll" id="trip-history-list">
+      </div>
+      <div class="bottomnav" id="bottomnav-history"></div>
+    </div>
+
+    <!-- TRIP PLANNER (hub) -->
+    <div class="screen" id="screen-planner">
+      <div class="subpage-top">
+        <span class="back" onclick="goBack()">&#8592;</span>
+        <h2>Trip Planner</h2>
+        <span class="add-trip-btn" onclick="openPlanTrip()" title="New trip">+</span>
+      </div>
+      <div class="scroll">
+        <div id="planner-profile-card"></div>
+        <div class="section-title">Your trips</div>
+        <div id="planner-trips"></div>
+        <button class="btn-primary" style="margin:6px 20px 30px; width:calc(100% - 40px);" onclick="openPlanTrip()">Plan a new trip</button>
+      </div>
+      <div class="bottomnav desktop-only-nav" id="bottomnav-planner"></div>
+    </div>
+
+    <!-- NEW TRIP FORM -->
+    <div class="screen" id="screen-plan-trip">
+      <div class="subpage-top">
+        <span class="back" onclick="goBack()">&#8592;</span>
+        <h2>New Trip</h2>
+      </div>
+      <div class="scroll">
+        <div class="field" style="padding:14px 20px 0;">
+          <label>DESTINATION</label>
+          <select id="plan-destination">
+            {% for d in destinations %}<option value="{{ d.name }}, {{ d.place }}" data-key="{{ d.key }}">{{ d.name }}, {{ d.place }}</option>
+            {% endfor %}<option value="__other__">Other destination…</option>
+          </select>
+        </div>
+        <div class="field" id="plan-other-wrap" style="padding:10px 20px 0; display:none;">
+          <label>DESTINATION NAME</label>
+          <input type="text" id="plan-destination-other" placeholder="e.g. Zamboanga">
+        </div>
+        <div class="field" style="padding:14px 20px 0;">
+          <label>TRIP NAME</label>
+          <input type="text" id="plan-name" placeholder="e.g. Boracay getaway">
+        </div>
+        <div class="field" style="padding:14px 20px 0;">
+          <label>START DATE</label>
+          <input type="date" id="plan-start">
+        </div>
+        <div class="field" style="padding:14px 20px 0;">
+          <label>END DATE</label>
+          <input type="date" id="plan-end">
+        </div>
+        <div class="field" style="padding:14px 20px 0;">
+          <label>TRAVELERS</label>
+          <input type="number" id="plan-travelers" min="1" value="1">
+        </div>
+        <div class="field" style="padding:14px 20px 0;">
+          <label>STARTING POINT (FOR THE MAP)</label>
+          <select id="plan-origin"></select>
+        </div>
+        <div class="field" style="padding:14px 20px 0;">
+          <label>BUDGET FOR THIS TRIP (&#8369;, OPTIONAL)</label>
+          <input type="number" id="plan-budget" min="0" step="100" placeholder="e.g. 25000">
+        </div>
+        <div class="auth-error" id="plan-error" style="margin:14px 20px 0;"></div>
+        <button class="btn-primary" style="margin:22px 20px 30px; width:calc(100% - 40px);" onclick="handlePlanTrip()">Create Trip</button>
+      </div>
+      <div class="bottomnav desktop-only-nav" id="bottomnav-plan-trip"></div>
+    </div>
+
+    <!-- TRIP WORKSPACE -->
+    <div class="screen" id="screen-trip">
+      <div class="subpage-top">
+        <span class="back" onclick="goBack()">&#8592;</span>
+        <h2 id="trip-title">Trip</h2>
+      </div>
+      <div class="scroll" id="trip-scroll">
+        <div id="trip-header"></div>
+        <div class="trip-tabs" id="trip-tabs">
+          <span data-tab="itinerary" onclick="setTripTab('itinerary')">Itinerary</span>
+          <span data-tab="map" onclick="setTripTab('map')">Map</span>
+          <span data-tab="bookings" onclick="setTripTab('bookings')">Bookings</span>
+          <span data-tab="budget" onclick="setTripTab('budget')">Budget</span>
+        </div>
+        <div class="trip-pane" id="pane-itinerary"></div>
+        <div class="trip-pane" id="pane-map">
+          <div class="map-controls" id="map-controls"></div>
+          <div id="trip-map"></div>
+          <div id="map-status" class="map-status"></div>
+          <div id="map-segments"></div>
+        </div>
+        <div class="trip-pane" id="pane-bookings"></div>
+        <div class="trip-pane" id="pane-budget"></div>
+      </div>
+      <div class="bottomnav desktop-only-nav" id="bottomnav-trip"></div>
+    </div>
+
+    <!-- TRAVELER PROFILE & PREFERENCES -->
+    <div class="screen" id="screen-traveler">
+      <div class="subpage-top">
+        <span class="back" onclick="goBack()">&#8592;</span>
+        <h2>Traveler Profile</h2>
+      </div>
+      <div class="scroll">
+        <div class="settings-section">
+          <h4>About you</h4>
+          <div class="field" style="padding:0 20px;"><label>NAME</label><input type="text" value="{{ user.first_name }}" readonly></div>
+          <div class="field" style="padding:0 20px;"><label>HOME CITY</label><input type="text" id="tp-home" maxlength="80" placeholder="e.g. Davao City"></div>
+          <div class="field" style="padding:0 20px;"><label>USUAL NUMBER OF TRAVELERS</label><input type="number" id="tp-travelers" min="1" max="50" value="1"></div>
+        </div>
+        <div class="settings-section">
+          <h4>Budget &amp; pace</h4>
+          <div class="field" style="padding:0 20px;"><label>BUDGET LIMIT PER TRIP (&#8369;)</label><input type="number" id="tp-budget" min="0" step="100" placeholder="e.g. 30000"></div>
+          <div class="chip-select" id="tp-pace"></div>
+          <p class="hint">Pace sets how many activities the itinerary builder suggests per day.</p>
+        </div>
+        <div class="settings-section">
+          <h4>Food</h4>
+          <div class="chip-select multi" id="tp-dietary"></div>
+          <div class="field" style="padding:10px 20px 0;"><label>OTHER FOOD NOTES</label><input type="text" id="tp-diet-notes" maxlength="200" placeholder="e.g. no peanuts, spicy is fine"></div>
+        </div>
+        <div class="settings-section">
+          <h4>Interests</h4>
+          <div class="chip-select multi" id="tp-interests"></div>
+          <div class="field" style="padding:10px 20px 0;"><label>OTHER TRAVEL NOTES</label><input type="text" id="tp-notes" maxlength="300" placeholder="e.g. travelling with a toddler"></div>
+        </div>
+        <div class="settings-section">
+          <h4>Past trips</h4>
+          <div id="tp-past-trips"></div>
+        </div>
+        <div class="auth-error" id="tp-error" style="margin:14px 20px 0;"></div>
+        <div class="settings-msg success" id="tp-success"></div>
+        <button class="btn-primary" style="margin:16px 20px 30px; width:calc(100% - 40px);" onclick="saveTraveler()">Save profile</button>
+      </div>
+      <div class="bottomnav desktop-only-nav" id="bottomnav-traveler"></div>
+    </div>
+
+    <div class="screen" id="screen-settings">
+      <div class="subpage-top">
+        <span class="back" onclick="goBack()">&#8592;</span>
+        <h2>Settings</h2>
+      </div>
+      <div class="scroll">
+        <div class="settings-section">
+          <h4>Account</h4>
+          <div class="field" style="padding:0 20px;"><label>NAME</label><input type="text" id="settings-name" value="{{ user.first_name }}" readonly></div>
+          <div class="field" style="padding:0 20px;"><label>EMAIL</label><input type="email" id="settings-email" value="{{ user.email }}" readonly autocomplete="username"></div>
+        </div>
+        <div class="settings-section">
+          <h4>Notifications (coming soon)</h4>
+          <div class="toggle-row-dark">Trip reminders<div class="toggle-sm on" data-pref="trip_reminders" onclick="togglePref(this)"></div></div>
+          <div class="toggle-row-dark">New destination alerts<div class="toggle-sm on" data-pref="new_destination_alerts" onclick="togglePref(this)"></div></div>
+          <div class="toggle-row-dark">Travel tip digest<div class="toggle-sm" data-pref="travel_tip_digest" onclick="togglePref(this)"></div></div>
+        </div>
+        <div class="settings-section">
+          <h4>Preferences</h4>
+          <div class="toggle-row-dark">Dark mode<div class="toggle-sm on" id="darkModeToggle" data-pref="dark_mode" onclick="toggleDarkMode(this)"></div></div>
+        </div>
+        <div class="settings-section">
+          <h4>Change password</h4>
+          <div class="field" style="padding:0 20px;"><label>CURRENT PASSWORD</label><input type="password" id="cp-current" autocomplete="current-password"></div>
+          <div class="field" style="padding:12px 20px 0;"><label>NEW PASSWORD</label><input type="password" id="cp-new" autocomplete="new-password"></div>
+          <div class="field" style="padding:12px 20px 0;"><label>CONFIRM NEW PASSWORD</label><input type="password" id="cp-confirm" autocomplete="new-password"></div>
+          <div class="auth-error settings-msg" id="cp-error"></div>
+          <div class="settings-msg success" id="cp-success"></div>
+          <button class="btn-primary" style="margin:12px 20px 0; width:calc(100% - 40px);" onclick="handleChangePassword()">Update password</button>
+        </div>
+        <form method="POST" action="{% url 'delete_account' %}" onsubmit="return confirm('Delete this account? This cannot be undone.')">
+          {% csrf_token %}
+          <button type="submit" class="settings-danger">Delete account</button>
+        </form>
+      </div>
+      <div class="bottomnav" id="bottomnav-settings"></div>
+    </div>
+
+    <!-- DESTINATION DETAIL -->
+    <div class="screen" id="screen-detail">
+      <div class="detail-hero">
+        <div class="gallery" id="detail-slides" tabindex="0" aria-label="Destination photos"></div>
+        <div class="slide-dots" id="detail-dots"></div>
+        <button type="button" class="gal-arrow prev" id="gal-prev" aria-label="Previous photo" onclick="galleryStep(-1)">&#8249;</button>
+        <button type="button" class="gal-arrow next" id="gal-next" aria-label="Next photo" onclick="galleryStep(1)">&#8250;</button>
+        <div class="detail-back" onclick="goBack()">&#8592;</div>
+        <div class="detail-loc" id="detail-loc"></div>
+        <div class="detail-name" id="detail-name"></div>
+      </div>
+      <div class="detail-body">
+        <div class="detail-label">About</div>
+        <div class="detail-about" id="detail-about"></div>
+        <div class="detail-label">Things to do</div>
+        <div class="chip-row" id="detail-chips"></div>
+        <div class="detail-label">Travel tips</div>
+        <div class="detail-tips" id="detail-tips-text"></div>
+        <div id="detail-live">
+          <div class="detail-label" id="live-wiki-label" style="display:none;">From Wikipedia</div>
+          <div class="detail-about" id="live-wiki"></div>
+          <div class="detail-label">Top rated restaurants</div>
+          <div id="live-restaurants" class="place-list"></div>
+          <div class="detail-label">Top rated hotels</div>
+          <div id="live-hotels" class="place-list"></div>
+          <p class="live-credit">Live info and extra photos from Wikipedia (Wikimedia Commons) and Foursquare. Cached for up to a day.</p>
+        </div>
+        <button class="save-pill" id="detail-save-btn" onclick="toggleSaved(currentDetailKey)">&#9825; Save destination</button>
+        <button class="back-pill" onclick="goBack()">&#8592; Back</button>
+      </div>
+      <div class="bottomnav desktop-only-nav" id="bottomnav-detail"></div>
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ destinations|json_script:"dest-data" }}
+{{ tips|json_script:"tips-data" }}
+{{ packing|json_script:"packing-data" }}
+{{ planner_config|json_script:"planner-config" }}
+<script>
+  // values Django hands to script.js
+  const IMG_BASE = "{% static 'core/Images/' %}";
+  const CURRENT_USER = "{{ request.user.email|escapejs }}";
+  const CSRF_TOKEN = "{{ csrf_token }}";
+  const CHANGE_PASSWORD_URL = "{% url 'password_change' %}";
+  const TRIPS_URL = "{% url 'trips_api' %}";
+  const TRIP_DELETE_URL = "{% url 'trip_delete' 0 %}";
+  const SAVED_URL = "{% url 'saved_api' %}";
+  const PLACE_INFO_URL = "{% url 'place_info_api' 'x' %}";
+  const PROFILE_URL = "{% url 'profile_api' %}";
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="{% static 'core/script.js' %}?v=20261129b"></script>
+<script src="{% static 'core/planner.js' %}?v=20261118"></script>
+{% endblock %}

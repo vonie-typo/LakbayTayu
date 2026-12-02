@@ -1,0 +1,803 @@
+/* LakbayTayu trip planner: traveler profile, itinerary, map & route, bookings, budget.
+   Loaded after script.js, so it can use apiFetch, showScreen, escapeHtml, DEST, TRIPS, etc.
+   All data lives on the server (see core/views.py); every change returns the whole trip again. */
+
+const CFG = JSON.parse(document.getElementById('planner-config').textContent);
+let PROFILE = null;          // the traveler profile
+let TRIP = null;             // the open trip: { trip, items, bookings, members, expenses, summary, settlement }
+let tripTab = 'itinerary';
+let selectedDay = null;      // ISO date shown in the itinerary
+let FORM = null;             // the inline form that is open: { kind: 'item'|'booking'|'expense', id: number|null }
+let formPlace = null;        // place picked for an itinerary item: { name, lat, lng }
+let placeResults = [];
+
+// ------------------------------------------------------------------ small helpers
+function escapeAttr(str){
+  return escapeHtml(String(str == null ? '' : str)).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function pad2(n){ return String(n).padStart(2, '0'); }
+function isoDate(d){ return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function money(n){
+  if(n === null || n === undefined) return '–';
+  const v = Number(n);
+  return '₱' + v.toLocaleString('en-PH', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+}
+function fmtTime(t){
+  if(!t) return '';
+  const [h, m] = t.split(':').map(Number);
+  return ((h % 12) || 12) + ':' + pad2(m) + ' ' + (h >= 12 ? 'PM' : 'AM');
+}
+function fmtShort(iso){
+  return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+function fmtLong(iso){
+  return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+function tripDays(){
+  const out = [];
+  const d = new Date(TRIP.trip.start + 'T00:00:00');
+  const end = new Date(TRIP.trip.end + 'T00:00:00');
+  while(d <= end && out.length < 120){ out.push(isoDate(d)); d.setDate(d.getDate() + 1); }
+  return out;
+}
+function memberName(id){
+  const m = TRIP.members.find(x => x.id === id);
+  return m ? m.name : 'Someone';
+}
+function addHour(t){
+  const [h, m] = t.split(':').map(Number);
+  return pad2(Math.min(h + 1, 23)) + ':' + pad2(m);
+}
+function setVal(id, value){ const el = document.getElementById(id); if(el) el.value = value == null ? '' : value; }
+function getVal(id){ const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+function formError(msg){
+  const el = document.getElementById('form-error');
+  if(!el) return alert(msg);
+  el.textContent = msg;
+  el.classList.add('show');
+}
+
+// ------------------------------------------------------------------ profile (load / hub / editor)
+async function loadProfile(){
+  try{
+    const data = await apiFetch(PROFILE_URL, 'GET');
+    PROFILE = data.profile;
+  }catch(e){ if(e.status === 401) window.location.reload(); }
+  return PROFILE;
+}
+
+function dietLabels(keys){
+  return keys.map(k => (CFG.dietary.find(d => d.key === k) || { label: k }).label);
+}
+
+function openPlanner(){ showScreen('planner'); }
+
+function renderPlanner(){
+  paintPlanner();
+  Promise.all([loadTrips(), loadProfile()]).then(paintPlanner);
+}
+
+function paintPlanner(){
+  const card = document.getElementById('planner-profile-card');
+  const list = document.getElementById('planner-trips');
+  if(!card || !list) return;
+
+  if(PROFILE){
+    const bits = [];
+    bits.push(`<span class="chip">${escapeHtml(CFG.paces.find(p => p.key === PROFILE.pace).label)} pace</span>`);
+    if(PROFILE.budget_limit != null) bits.push(`<span class="chip">Budget ${money(PROFILE.budget_limit)}</span>`);
+    dietLabels(PROFILE.dietary).forEach(l => bits.push(`<span class="chip">${escapeHtml(l)}</span>`));
+    card.innerHTML = `
+      <div class="profile-summary">
+        <div class="ps-top"><h4>Traveler profile</h4><button class="mini-btn" onclick="openTraveler()">Edit</button></div>
+        <div class="chip-row">${bits.join('')}</div>
+      </div>`;
+  }else{
+    card.innerHTML = '';
+  }
+
+  if(TRIPS.length === 0){
+    list.innerHTML = '<p class="empty-note">No trips yet. Tap "Plan a new trip" to start your first itinerary.</p>';
+    return;
+  }
+  const upcoming = TRIPS.filter(t => t.status === 'upcoming').sort((a, b) => a.start.localeCompare(b.start));
+  const past = TRIPS.filter(t => t.status === 'completed');
+  const row = t => `
+    <div class="trip-row clickable" onclick="openTrip(${Number(t.id)})">
+      <div class="top-line"><h4>${escapeHtml(t.name)}</h4><span class="trip-badge ${t.status}">${t.status === 'upcoming' ? 'Upcoming' : 'Completed'}</span></div>
+      <p>${formatDateRange(t.start, t.end)} · ${escapeHtml(t.destination)}</p>
+      ${t.budget != null || t.spent ? `<p class="sub">${t.spent ? 'Spent ' + money(t.spent) : ''}${t.spent && t.budget != null ? ' of ' : ''}${t.budget != null ? (t.spent ? '' : 'Budget ') + money(t.budget) : ''}</p>` : ''}
+    </div>`;
+  list.innerHTML = upcoming.map(row).join('') +
+    (past.length ? '<div class="sub-title">Past trips</div>' + past.map(row).join('') : '');
+}
+
+function openTraveler(){ showScreen('traveler'); }
+
+function renderChipSelect(elId, options, selected, multi){
+  const el = document.getElementById(elId);
+  el.dataset.multi = multi ? '1' : '';
+  el.innerHTML = options.map(o =>
+    `<span class="opt ${selected.includes(o.key) ? 'on' : ''}" data-key="${escapeAttr(o.key)}">${escapeHtml(o.label)}</span>`).join('');
+}
+function readChipSelect(elId){
+  return Array.from(document.querySelectorAll('#' + elId + ' .opt.on')).map(e => e.dataset.key);
+}
+document.addEventListener('click', function(e){
+  const opt = e.target.closest && e.target.closest('.chip-select .opt');
+  if(!opt) return;
+  const box = opt.parentElement;
+  if(box.dataset.multi){ opt.classList.toggle('on'); }
+  else{ box.querySelectorAll('.opt').forEach(o => o.classList.remove('on')); opt.classList.add('on'); }
+});
+
+async function renderTraveler(){
+  if(!PROFILE) await loadProfile();
+  if(!PROFILE) return;
+  clearError('tp-error'); clearError('tp-success');
+  setVal('tp-home', PROFILE.home_city);
+  setVal('tp-travelers', PROFILE.default_travelers);
+  setVal('tp-budget', PROFILE.budget_limit);
+  setVal('tp-diet-notes', PROFILE.dietary_notes);
+  setVal('tp-notes', PROFILE.travel_notes);
+  renderChipSelect('tp-pace', CFG.paces, [PROFILE.pace], false);
+  renderChipSelect('tp-dietary', CFG.dietary, PROFILE.dietary, true);
+  renderChipSelect('tp-interests', CFG.interests, PROFILE.interests, true);
+
+  const past = TRIPS.filter(t => t.status === 'completed');
+  document.getElementById('tp-past-trips').innerHTML = past.length === 0
+    ? '<p class="empty-note" style="padding:0 20px 10px;">Finished trips will appear here with what you spent.</p>'
+    : past.map(t => `
+      <div class="trip-row clickable" onclick="openTrip(${Number(t.id)})">
+        <div class="top-line"><h4>${escapeHtml(t.name)}</h4></div>
+        <p>${formatDateRange(t.start, t.end)} · ${escapeHtml(t.destination)}${t.spent ? ' · Spent ' + money(t.spent) : ''}</p>
+      </div>`).join('');
+}
+
+async function saveTraveler(){
+  clearError('tp-error'); clearError('tp-success');
+  const pace = readChipSelect('tp-pace')[0] || 'balanced';
+  const payload = {
+    home_city: getVal('tp-home'),
+    default_travelers: parseInt(getVal('tp-travelers'), 10) || 1,
+    budget_limit: getVal('tp-budget') === '' ? null : getVal('tp-budget'),
+    pace: pace,
+    dietary: readChipSelect('tp-dietary'),
+    dietary_notes: getVal('tp-diet-notes'),
+    interests: readChipSelect('tp-interests'),
+    travel_notes: getVal('tp-notes')
+  };
+  try{
+    const data = await apiFetch(PROFILE_URL, 'POST', payload);
+    PROFILE = data.profile;
+    showSuccess('tp-success', 'Profile saved.');
+  }catch(e){
+    if(e.status === 401){ window.location.reload(); return; }
+    showError('tp-error', e.message || 'Could not save your profile.');
+  }
+}
+
+function fillOriginSelect(){
+  const sel = document.getElementById('plan-origin');
+  if(!sel) return;
+  sel.innerHTML = '<option value="">Not set</option>' +
+    CFG.gateways.map(g => `<option value="${escapeAttr(g.key)}">${escapeHtml(g.name)}</option>`).join('');
+  const home = ((PROFILE && PROFILE.home_city) || '').toLowerCase();
+  const guess = CFG.gateways.find(g => home && home.includes(g.key));
+  if(guess) sel.value = guess.key;
+}
+
+// ------------------------------------------------------------------ open a trip
+async function openTrip(id, isNew){
+  try{
+    TRIP = await apiFetch(TRIPS_URL + Number(id) + '/', 'GET');
+  }catch(e){ handleApiError(e); return; }
+  if(!PROFILE) await loadProfile();
+  const days = tripDays();
+  const today = isoDate(new Date());
+  selectedDay = days.includes(today) ? today : days[0];
+  tripTab = 'itinerary';
+  FORM = null; formPlace = null; placeResults = [];
+  mapDay = 'all'; mapMode = 'driving';
+  if(isNew === true) screenHistory = screenHistory.filter(n => n !== 'plan-trip');
+  showScreen('trip');
+  renderTrip();
+}
+
+function renderTrip(){
+  if(!TRIP) return;
+  const t = TRIP.trip;
+  document.getElementById('trip-title').textContent = t.name;
+
+  const chips = [`<span class="chip">${formatDateRange(t.start, t.end)}</span>`,
+                 `<span class="chip">${escapeHtml(t.destination)}</span>`,
+                 `<span class="chip">${t.travelers} traveler${t.travelers === 1 ? '' : 's'}</span>`];
+  if(PROFILE){
+    chips.push(`<span class="chip">${escapeHtml(CFG.paces.find(p => p.key === PROFILE.pace).label)} pace</span>`);
+    if(PROFILE.dietary.length) chips.push(`<span class="chip diet">Food: ${escapeHtml(dietLabels(PROFILE.dietary).join(', '))}</span>`);
+  }
+  document.getElementById('trip-header').innerHTML = `<div class="chip-row trip-head-chips">${chips.join('')}</div>`;
+
+  document.querySelectorAll('#trip-tabs span').forEach(s => s.classList.toggle('active', s.dataset.tab === tripTab));
+  document.querySelectorAll('.trip-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + tripTab));
+  renderItinerary();
+  renderBookings();
+  renderBudget();
+  if(tripTab === 'map') renderMap();
+}
+
+function setTripTab(tab){
+  tripTab = tab;
+  FORM = null;
+  renderTrip();
+}
+
+// calls the API, swaps in the fresh trip data, redraws; returns true on success
+async function tripCall(path, payload){
+  try{
+    const data = await apiFetch(TRIPS_URL + TRIP.trip.id + '/' + path, 'POST', payload);
+    TRIP = data;
+    FORM = null; formPlace = null; placeResults = [];
+    loadTrips();                      // keeps the trip lists (spent totals, names) fresh
+    renderTrip();
+    return true;
+  }catch(e){
+    if(e.status === 401){ window.location.reload(); return false; }
+    formError(e.message || 'Something went wrong.');
+    return false;
+  }
+}
+
+// ------------------------------------------------------------------ itinerary
+function selectDay(iso){ selectedDay = iso; FORM = null; renderItinerary(); }
+
+function itemsFor(day){ return TRIP.items.filter(i => i.day === day); }
+
+function renderItinerary(){
+  const pane = document.getElementById('pane-itinerary');
+  const days = tripDays();
+  const dayChips = days.map((d, idx) =>
+    `<span class="day-chip ${d === selectedDay ? 'active' : ''}" onclick="selectDay('${d}')"><b>Day ${idx + 1}</b>${fmtShort(d)}${itemsFor(d).length ? ' · ' + itemsFor(d).length : ''}</span>`).join('');
+
+  const items = itemsFor(selectedDay);
+  const pace = PROFILE ? PROFILE.pace : 'balanced';
+  const limit = CFG.pace_limits[pace];
+  const paceLabel = CFG.paces.find(p => p.key === pace).label.toLowerCase();
+  let hint = '';
+  if(items.length > limit){
+    hint = `<p class="pace-hint warn">That is more than a ${paceLabel} day usually fits (about ${limit} activities).</p>`;
+  }else{
+    hint = `<p class="pace-hint">${items.length} of about ${limit} activities for a ${paceLabel} pace.</p>`;
+  }
+
+  let prevEnd = null;
+  const rows = items.map(i => {
+    const overlap = prevEnd && i.start_time < prevEnd;
+    prevEnd = i.end_time || i.start_time;
+    return `
+      <div class="it-row">
+        <div class="it-time">${fmtTime(i.start_time)}${i.end_time ? '<span>' + fmtTime(i.end_time) + '</span>' : ''}</div>
+        <div class="it-body">
+          <h4>${escapeHtml(i.title)}</h4>
+          ${i.location_name ? `<p>&#128205; ${escapeHtml(i.location_name)}</p>` : '<p class="muted">No map pin</p>'}
+          ${i.notes ? `<p class="note">${escapeHtml(i.notes)}</p>` : ''}
+          ${overlap ? '<p class="warn-text">Overlaps the activity before it</p>' : ''}
+        </div>
+        <div class="row-actions">
+          <button onclick="showItemForm(${i.id})" aria-label="Edit">&#9998;</button>
+          <button onclick="deleteItem(${i.id})" aria-label="Delete">&#10005;</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  pane.innerHTML = `
+    <div class="day-strip">${dayChips}</div>
+    <div class="day-head"><h4>${fmtLong(selectedDay)}</h4><button class="mini-btn" onclick="showItemForm(null)">+ Add activity</button></div>
+    ${hint}
+    <div id="item-form-slot"></div>
+    ${rows || '<p class="empty-note" style="padding:6px 0 14px;">Nothing planned for this day yet.</p>'}`;
+
+  if(FORM && FORM.kind === 'item') drawItemForm();
+}
+
+function showItemForm(id){
+  FORM = { kind: 'item', id: id };
+  const item = id ? TRIP.items.find(i => i.id === id) : null;
+  formPlace = item && item.lat != null ? { name: item.location_name, lat: item.lat, lng: item.lng } : null;
+  placeResults = [];
+  drawItemForm();
+}
+
+function drawItemForm(){
+  const slot = document.getElementById('item-form-slot');
+  if(!slot) return;
+  const item = FORM.id ? TRIP.items.find(i => i.id === FORM.id) : null;
+  const dest = TRIP.trip.destination_key ? DEST[TRIP.trip.destination_key] : null;
+  const ideas = dest ? dest.chips.map((c, i) => `<span class="chip idea" onclick="useIdea(${i})">${escapeHtml(c)}</span>`).join('') : '';
+  const prior = itemsFor(selectedDay).slice(-1)[0];
+  const startDefault = item ? item.start_time : (prior ? (prior.end_time || addHour(prior.start_time)) : '09:00');
+  const dayOptions = tripDays().map(d => `<option value="${d}">${fmtLong(d)}</option>`).join('');
+
+  slot.innerHTML = `
+    <div class="inline-form">
+      <h4>${item ? 'Edit activity' : 'New activity'}</h4>
+      ${ideas ? `<div class="ideas-label">Ideas for ${escapeHtml(dest.name)}</div><div class="chip-row ideas">${ideas}</div>` : ''}
+      <div class="field"><label>WHAT</label><input type="text" id="f-title" maxlength="120" placeholder="e.g. Island hopping"></div>
+      <div class="field"><label>DAY</label><select id="f-day">${dayOptions}</select></div>
+      <div class="two-col">
+        <div class="field"><label>START</label><input type="time" id="f-start"></div>
+        <div class="field"><label>END (OPTIONAL)</label><input type="time" id="f-end"></div>
+      </div>
+      <div class="field"><label>PLACE (FOR THE MAP)</label>
+        <div class="search-row"><input type="text" id="f-place" placeholder="Search a place, e.g. Puka Shell Beach"><button class="mini-btn" type="button" onclick="searchPlace()">Find</button></div>
+        <div id="place-picked"></div>
+        <div id="place-results"></div>
+      </div>
+      <div class="field"><label>NOTES</label><input type="text" id="f-notes" maxlength="300" placeholder="e.g. bring cash, meet at the pier"></div>
+      <div class="auth-error" id="form-error"></div>
+      <div class="form-actions">
+        <button class="btn-primary small" onclick="saveItem()">Save</button>
+        <button class="btn-ghost" onclick="closeForm()">Cancel</button>
+      </div>
+    </div>`;
+  setVal('f-title', item ? item.title : '');
+  setVal('f-day', item ? item.day : selectedDay);
+  setVal('f-start', startDefault);
+  setVal('f-end', item ? item.end_time : '');
+  setVal('f-notes', item ? item.notes : '');
+  drawPlacePicked();
+}
+
+function closeForm(){ FORM = null; formPlace = null; placeResults = []; renderTrip(); }
+
+function useIdea(i){
+  const dest = DEST[TRIP.trip.destination_key];
+  if(dest && dest.chips[i]) setVal('f-title', dest.chips[i]);
+}
+
+function drawPlacePicked(){
+  const el = document.getElementById('place-picked');
+  if(!el) return;
+  el.innerHTML = formPlace
+    ? `<div class="picked">&#128205; ${escapeHtml(formPlace.name)} <span onclick="clearPlace()">&#10005;</span></div>`
+    : '';
+}
+function clearPlace(){ formPlace = null; drawPlacePicked(); }
+
+// Place search uses OpenStreetMap's free Nominatim service, straight from the browser.
+async function searchPlace(){
+  const q = getVal('f-place');
+  const out = document.getElementById('place-results');
+  if(q.length < 3){ out.innerHTML = '<p class="hint">Type at least 3 letters.</p>'; return; }
+  out.innerHTML = '<p class="hint">Searching…</p>';
+  const d = TRIP.trip.dest;
+  let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=ph&q=' + encodeURIComponent(q);
+  if(d) url += `&viewbox=${d.lng - 1.5},${d.lat + 1.5},${d.lng + 1.5},${d.lat - 1.5}`;   // prefer results near the destination
+  try{
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    if(!res.ok) throw new Error('bad status');
+    const data = await res.json();
+    placeResults = data.map(r => ({ name: r.display_name.split(',').slice(0, 3).join(',').trim(), lat: Number(r.lat), lng: Number(r.lon) }));
+    out.innerHTML = placeResults.length
+      ? placeResults.map((p, i) => `<div class="result" onclick="pickPlace(${i})">${escapeHtml(p.name)}</div>`).join('')
+      : '<p class="hint">No places found. Try a different spelling.</p>';
+  }catch(e){
+    out.innerHTML = '<p class="hint">Could not search right now. Check your connection and try again.</p>';
+  }
+}
+function pickPlace(i){
+  formPlace = placeResults[i];
+  placeResults = [];
+  document.getElementById('place-results').innerHTML = '';
+  drawPlacePicked();
+}
+
+async function saveItem(){
+  const payload = {
+    title: getVal('f-title'), day: getVal('f-day'), start_time: getVal('f-start'), end_time: getVal('f-end'),
+    notes: getVal('f-notes'),
+    location_name: formPlace ? formPlace.name : '', lat: formPlace ? formPlace.lat : null, lng: formPlace ? formPlace.lng : null
+  };
+  if(payload.day) selectedDay = payload.day;
+  await tripCall(FORM.id ? 'items/' + FORM.id + '/' : 'items/', payload);
+}
+async function deleteItem(id){
+  if(!confirm('Remove this activity?')) return;
+  await tripCall('items/' + id + '/delete/', {});
+}
+
+// ------------------------------------------------------------------ map & route
+let leafletMap = null, mapLayer = null, mapDay = 'all', mapMode = 'driving', mapToken = 0;
+const routeCache = new Map();
+
+function setMapDay(v){ mapDay = v; renderMap(); }
+function setMapMode(v){ mapMode = v; renderMap(); }
+
+function haversineKm(a, b){
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function mapPoints(){
+  const t = TRIP.trip, days = tripDays(), pts = [];
+  const firstDay = mapDay === 'all' || mapDay === days[0];
+  if(firstDay && t.origin) pts.push({ kind: 'origin', label: t.origin.name, lat: t.origin.lat, lng: t.origin.lng });
+  if(firstDay && t.dest) pts.push({ kind: 'dest', label: t.dest.name + ' (arrival)', lat: t.dest.lat, lng: t.dest.lng });
+  TRIP.items.filter(i => i.lat != null && (mapDay === 'all' || i.day === mapDay))
+    .forEach(i => pts.push({ kind: 'stop', label: i.title + (i.location_name ? ' · ' + i.location_name : ''), lat: i.lat, lng: i.lng }));
+  return pts;
+}
+
+async function fetchLeg(a, b){
+  const key = [a.lat, a.lng, b.lat, b.lng].join(',');
+  if(routeCache.has(key)) return routeCache.get(key);
+  let leg = { km: haversineKm(a, b), min: null, coords: [[a.lat, a.lng], [b.lat, b.lng]], drive: false };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try{
+    const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson&steps=true`;
+    const res = await fetch(url, { signal: ctrl.signal });
+    const data = await res.json();
+    if(data.code === 'Ok' && data.routes && data.routes[0]){
+      const r = data.routes[0];
+      // OSRM sometimes "drives" across the sea on a ferry line (e.g. Manila to Palawan, ~85 h).
+      // Treat any leg that uses a ferry as a flight/ferry leg (dashed straight line) instead of a car trip.
+      const usesFerry = (r.legs || []).some(l => (l.steps || []).some(s => s.mode === 'ferry'));
+      if(!usesFerry){
+        leg = { km: r.distance / 1000, min: r.duration / 60, coords: r.geometry.coordinates.map(c => [c[1], c[0]]), drive: true };
+      }
+    }
+  }catch(e){ /* no road route (other island, offline, busy server): keep the straight line */ }
+  clearTimeout(timer);
+  routeCache.set(key, leg);
+  return leg;
+}
+
+function gmapsLink(a, b){
+  return `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lng}&destination=${b.lat},${b.lng}&travelmode=${mapMode}`;
+}
+
+function fmtDuration(min){
+  if(min < 60) return Math.max(1, Math.round(min)) + ' min';
+  return Math.floor(min / 60) + ' h ' + Math.round(min % 60) + ' min';
+}
+
+async function renderMap(){
+  const token = ++mapToken;
+  const days = tripDays();
+  document.getElementById('map-controls').innerHTML = `
+    <select onchange="setMapDay(this.value)">
+      <option value="all" ${mapDay === 'all' ? 'selected' : ''}>All days</option>
+      ${days.map((d, i) => `<option value="${d}" ${mapDay === d ? 'selected' : ''}>Day ${i + 1} · ${fmtShort(d)}</option>`).join('')}
+    </select>
+    <div class="seg">
+      <span class="${mapMode === 'driving' ? 'active' : ''}" onclick="setMapMode('driving')">Driving</span>
+      <span class="${mapMode === 'transit' ? 'active' : ''}" onclick="setMapMode('transit')">Transit</span>
+    </div>`;
+
+  const status = document.getElementById('map-status');
+  const segBox = document.getElementById('map-segments');
+  const pts = mapPoints();
+
+  if(typeof L === 'undefined'){
+    status.textContent = 'The map could not load. Check your internet connection and reload the page.';
+  }else{
+    if(!leafletMap){
+      leafletMap = L.map('trip-map', { scrollWheelZoom: false }).setView([12.5, 122.5], 5);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(leafletMap);
+      mapLayer = L.layerGroup().addTo(leafletMap);
+    }
+    setTimeout(() => leafletMap.invalidateSize(), 50);
+    mapLayer.clearLayers();
+  }
+
+  if(pts.length === 0){
+    status.textContent = 'Nothing to show yet. Set a starting point when planning, or add activities with a place.';
+    segBox.innerHTML = '';
+    return;
+  }
+  status.textContent = pts.length === 1 ? 'Add more activities with a place to see a route.' : 'Finding routes…';
+
+  // markers
+  if(typeof L !== 'undefined'){
+    let stopNo = 0;
+    const bounds = [];
+    pts.forEach(p => {
+      const label = p.kind === 'origin' ? 'A' : p.kind === 'dest' ? '★' : String(++stopNo);
+      const icon = L.divIcon({ className: '', html: `<div class="map-pin ${p.kind}">${label}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
+      L.marker([p.lat, p.lng], { icon: icon }).addTo(mapLayer).bindPopup(escapeHtml(p.label));
+      bounds.push([p.lat, p.lng]);
+    });
+    leafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+  }
+
+  // routes between consecutive points
+  const legs = await Promise.all(pts.slice(1).map((p, i) => fetchLeg(pts[i], p)));
+  if(token !== mapToken) return;       // a newer render started
+
+  let totalKm = 0;
+  const rows = legs.map((leg, i) => {
+    const a = pts[i], b = pts[i + 1];
+    totalKm += leg.km;
+    if(typeof L !== 'undefined'){
+      L.polyline(leg.coords, { color: leg.drive ? '#e5692c' : '#8fd14f', weight: 4, opacity: .9, dashArray: leg.drive ? null : '8 8' }).addTo(mapLayer);
+    }
+    const detail = leg.drive
+      ? `${leg.km.toFixed(1)} km · about ${fmtDuration(leg.min)} by car`
+      : `about ${Math.round(leg.km)} km in a straight line · no road route found (likely a flight or ferry)`;
+    return `
+      <div class="seg-row">
+        <div class="seg-main"><h5>${escapeHtml(a.label)} &rarr; ${escapeHtml(b.label)}</h5><p>${detail}</p></div>
+        <a class="mini-btn" href="${gmapsLink(a, b)}" target="_blank" rel="noopener">${mapMode === 'transit' ? 'Transit' : 'Driving'} directions</a>
+      </div>`;
+  });
+  segBox.innerHTML = rows.length
+    ? rows.join('') + `<p class="seg-total">Total: ${totalKm.toFixed(1)} km${legs.some(l => !l.drive) ? ' (includes straight-line legs)' : ''}</p>`
+    : '';
+  status.textContent = rows.length ? 'Solid orange lines follow roads. Dashed green lines are straight-line estimates.' : status.textContent;
+}
+
+// ------------------------------------------------------------------ bookings
+const BOOKING_WORDS = {
+  flight: ['Departs', 'Arrives'], hotel: ['Check-in', 'Check-out'],
+  car: ['Pick-up', 'Drop-off'], tour: ['Starts', 'Ends']
+};
+
+function renderBookings(){
+  const pane = document.getElementById('pane-bookings');
+  const rows = TRIP.bookings.map(b => {
+    const w = BOOKING_WORDS[b.kind];
+    const when1 = `${w[0]} ${fmtShort(b.start_date)}${b.start_time ? ', ' + fmtTime(b.start_time) : ''}`;
+    const when2 = (b.end_date || b.end_time)
+      ? `${w[1]} ${b.end_date ? fmtShort(b.end_date) : fmtShort(b.start_date)}${b.end_time ? ', ' + fmtTime(b.end_time) : ''}` : '';
+    return `
+      <div class="book-card ${b.kind}">
+        <div class="book-top"><span class="kind-tag">${escapeHtml(b.kind_label)}</span>
+          <span class="row-actions"><button onclick="showBookingForm(${b.id})" aria-label="Edit">&#9998;</button><button onclick="deleteBooking(${b.id})" aria-label="Delete">&#10005;</button></span></div>
+        <h4>${escapeHtml(b.title)}</h4>
+        ${b.provider ? `<p>${escapeHtml(b.provider)}</p>` : ''}
+        <p>${when1}${when2 ? ' &rarr; ' + when2 : ''}</p>
+        ${b.confirmation ? `<p class="conf">Confirmation: <b>${escapeHtml(b.confirmation)}</b> <button class="mini-btn" onclick="copyConf(this, ${b.id})">Copy</button></p>` : ''}
+        ${b.cost != null ? `<p>${money(b.cost)}</p>` : ''}
+        ${b.notes ? `<p class="note">${escapeHtml(b.notes)}</p>` : ''}
+        ${b.url ? `<a class="mini-btn" href="${escapeAttr(b.url)}" target="_blank" rel="noopener noreferrer">Open booking</a>` : ''}
+      </div>`;
+  }).join('');
+  pane.innerHTML = `
+    <div class="day-head"><h4>Bookings &amp; reservations</h4><button class="mini-btn" onclick="showBookingForm(null)">+ Add</button></div>
+    <div id="booking-form-slot"></div>
+    ${rows || '<p class="empty-note" style="padding:6px 0 14px;">Add your flights, hotels, car rentals and tours with their confirmation numbers.</p>'}`;
+  if(FORM && FORM.kind === 'booking') drawBookingForm();
+}
+
+function copyConf(btn, id){
+  const b = TRIP.bookings.find(x => x.id === id);
+  if(!b || !navigator.clipboard) return;
+  navigator.clipboard.writeText(b.confirmation).then(() => {
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+  });
+}
+
+function showBookingForm(id){ FORM = { kind: 'booking', id: id }; drawBookingForm(); }
+
+function drawBookingForm(){
+  const slot = document.getElementById('booking-form-slot');
+  if(!slot) return;
+  const b = FORM.id ? TRIP.bookings.find(x => x.id === FORM.id) : null;
+  slot.innerHTML = `
+    <div class="inline-form">
+      <h4>${b ? 'Edit booking' : 'New booking'}</h4>
+      <div class="field"><label>TYPE</label><select id="b-kind">${CFG.booking_kinds.map(k => `<option value="${k.key}">${escapeHtml(k.label)}</option>`).join('')}</select></div>
+      <div class="field"><label>TITLE</label><input type="text" id="b-title" maxlength="120" placeholder="e.g. Cebu Pacific 5J 391 or Hotel name"></div>
+      <div class="field"><label>PROVIDER (OPTIONAL)</label><input type="text" id="b-provider" maxlength="80"></div>
+      <div class="field"><label>CONFIRMATION NUMBER</label><input type="text" id="b-conf" maxlength="60"></div>
+      <div class="two-col">
+        <div class="field"><label id="b-l1">START DATE</label><input type="date" id="b-sdate"></div>
+        <div class="field"><label>TIME</label><input type="time" id="b-stime"></div>
+      </div>
+      <div class="two-col">
+        <div class="field"><label>END DATE</label><input type="date" id="b-edate"></div>
+        <div class="field"><label>TIME</label><input type="time" id="b-etime"></div>
+      </div>
+      <div class="field"><label>COST (&#8369;, OPTIONAL)</label><input type="number" id="b-cost" min="0" step="0.01"></div>
+      <div class="field"><label>LINK (OPTIONAL)</label><input type="url" id="b-url" maxlength="300" placeholder="https://"></div>
+      <div class="field"><label>NOTES</label><input type="text" id="b-notes" maxlength="300"></div>
+      ${b ? '' : '<label class="check-row"><input type="checkbox" id="b-addexp"> Also add the cost to my expenses</label>'}
+      <div class="auth-error" id="form-error"></div>
+      <div class="form-actions">
+        <button class="btn-primary small" onclick="saveBooking()">Save</button>
+        <button class="btn-ghost" onclick="closeForm()">Cancel</button>
+      </div>
+    </div>`;
+  setVal('b-kind', b ? b.kind : 'hotel');
+  setVal('b-title', b ? b.title : '');
+  setVal('b-provider', b ? b.provider : '');
+  setVal('b-conf', b ? b.confirmation : '');
+  setVal('b-sdate', b ? b.start_date : TRIP.trip.start);
+  setVal('b-stime', b ? b.start_time : '');
+  setVal('b-edate', b ? b.end_date : '');
+  setVal('b-etime', b ? b.end_time : '');
+  setVal('b-cost', b ? b.cost : '');
+  setVal('b-url', b ? b.url : '');
+  setVal('b-notes', b ? b.notes : '');
+}
+
+async function saveBooking(){
+  const addExp = document.getElementById('b-addexp');
+  const payload = {
+    kind: getVal('b-kind'), title: getVal('b-title'), provider: getVal('b-provider'), confirmation: getVal('b-conf'),
+    start_date: getVal('b-sdate'), start_time: getVal('b-stime'), end_date: getVal('b-edate'), end_time: getVal('b-etime'),
+    cost: getVal('b-cost'), url: getVal('b-url'), notes: getVal('b-notes'), add_expense: !!(addExp && addExp.checked)
+  };
+  await tripCall(FORM.id ? 'bookings/' + FORM.id + '/' : 'bookings/', payload);
+}
+async function deleteBooking(id){
+  if(!confirm('Remove this booking?')) return;
+  await tripCall('bookings/' + id + '/delete/', {});
+}
+
+// ------------------------------------------------------------------ budget & expenses
+function renderBudget(){
+  const pane = document.getElementById('pane-budget');
+  const s = TRIP.summary;
+  const hasLimit = s.limit != null;
+  const pct = hasLimit && s.limit > 0 ? Math.min(100, s.actual / s.limit * 100) : 0;
+  const tone = !hasLimit ? '' : s.actual > s.limit ? 'over' : pct >= 80 ? 'close' : '';
+  const scale = Math.max(1, ...s.by_category.map(c => Math.max(c.estimated, c.actual)));
+
+  const cats = s.by_category.map(c => `
+    <div class="cat-row">
+      <div class="cat-top"><span>${escapeHtml(c.label)}</span><span>${money(c.actual)} <i>of ${money(c.estimated)} est.</i></span></div>
+      <div class="bar est"><div style="width:${c.estimated / scale * 100}%"></div></div>
+      <div class="bar act ${c.actual > c.estimated && c.estimated > 0 ? 'over' : ''}"><div style="width:${c.actual / scale * 100}%"></div></div>
+    </div>`).join('');
+
+  const expenses = TRIP.expenses.map(e => {
+    const catLabel = (CFG.expense_categories.find(c => c.key === e.category) || { label: e.category }).label;
+    const who = e.paid_by ? 'Paid by ' + escapeHtml(memberName(e.paid_by)) : 'Payer not set';
+    const split = e.split_with.length ? 'Split ' + e.split_with.length + ' ways' : 'Split with everyone';
+    return `
+      <div class="exp-row">
+        <div class="exp-main"><h4>${escapeHtml(e.description)}</h4>
+          <p>${escapeHtml(catLabel)} · ${who} · ${split}</p></div>
+        <div class="exp-amt"><b>${e.actual != null ? money(e.actual) : '–'}</b><span>est. ${money(e.estimated)}</span></div>
+        <div class="row-actions"><button onclick="showExpenseForm(${e.id})" aria-label="Edit">&#9998;</button><button onclick="deleteExpense(${e.id})" aria-label="Delete">&#10005;</button></div>
+      </div>`;
+  }).join('');
+
+  const members = TRIP.members.map(m =>
+    `<span class="chip member">${escapeHtml(m.name)}${m.is_owner ? '' : ` <b onclick="removeMember(${m.id})">&#10005;</b>`}</span>`).join('');
+
+  const transfers = TRIP.settlement.transfers.map(t =>
+    `<li><b>${escapeHtml(memberName(t.from))}</b> pays <b>${escapeHtml(memberName(t.to))}</b> ${money(t.amount)}</li>`).join('');
+  const share = TRIP.members.length > 1
+    ? `<p class="hint">Spent so far per person if split evenly: ${money(s.actual / TRIP.members.length)}</p>` : '';
+
+  pane.innerHTML = `
+    <div class="budget-card ${tone}">
+      <div class="bc-grid">
+        <div><span>Budget limit</span><b>${hasLimit ? money(s.limit) : 'Not set'}</b></div>
+        <div><span>Estimated</span><b>${money(s.estimated)}</b></div>
+        <div><span>Spent</span><b>${money(s.actual)}</b></div>
+        <div><span>${hasLimit && s.remaining < 0 ? 'Over by' : 'Left'}</span><b>${hasLimit ? money(Math.abs(s.remaining)) : '–'}</b></div>
+      </div>
+      ${hasLimit ? `<div class="progress"><div style="width:${pct}%"></div></div>` : ''}
+      ${hasLimit && s.projected_remaining < 0 && s.remaining >= 0 ? '<p class="warn-text">Your estimates already go over the budget limit.</p>' : ''}
+      <div class="search-row" style="margin-top:12px;">
+        <input type="number" id="budget-input" min="0" step="100" placeholder="Set budget limit (₱)">
+        <button class="mini-btn" onclick="saveBudget()">Save</button>
+      </div>
+      <div class="auth-error" id="budget-error"></div>
+    </div>
+
+    <div class="sub-title">By category</div>
+    <div class="legend-line"><span class="lg est"></span> Estimated <span class="lg act"></span> Actual</div>
+    ${cats}
+
+    <div class="day-head"><h4>Expenses</h4><button class="mini-btn" onclick="showExpenseForm(null)">+ Add expense</button></div>
+    <div id="expense-form-slot"></div>
+    ${expenses || '<p class="empty-note" style="padding:6px 0 14px;">No expenses yet. Add an estimate now and the real amount once you pay.</p>'}
+
+    <div class="sub-title">Group &amp; sharing</div>
+    <div class="chip-row" style="margin-bottom:10px;">${members}</div>
+    <div class="search-row"><input type="text" id="member-name" maxlength="60" placeholder="Add a travel companion">
+      <button class="mini-btn" onclick="addMember()">Add</button></div>
+    <div class="auth-error" id="member-error"></div>
+    ${share}
+    ${transfers ? `<div class="settle"><h5>Settle up</h5><ul>${transfers}</ul></div>`
+                : '<p class="hint">Nothing to settle yet. Pick who paid when you add an expense with an actual amount.</p>'}`;
+  if(hasLimit) setVal('budget-input', s.limit);
+  if(FORM && FORM.kind === 'expense') drawExpenseForm();
+}
+
+async function saveBudget(){
+  const raw = getVal('budget-input');
+  const el = document.getElementById('budget-error');
+  el.classList.remove('show');
+  try{
+    TRIP = await apiFetch(TRIPS_URL + TRIP.trip.id + '/update/', 'POST', { budget: raw === '' ? null : raw });
+    loadTrips();
+    renderTrip();
+  }catch(e){
+    if(e.status === 401){ window.location.reload(); return; }
+    el.textContent = e.message; el.classList.add('show');
+  }
+}
+
+async function addMember(){
+  const el = document.getElementById('member-error');
+  el.classList.remove('show');
+  const name = getVal('member-name');
+  if(!name) return;
+  try{
+    TRIP = await apiFetch(TRIPS_URL + TRIP.trip.id + '/members/', 'POST', { name: name });
+    renderTrip();
+  }catch(e){
+    if(e.status === 401){ window.location.reload(); return; }
+    el.textContent = e.message; el.classList.add('show');
+  }
+}
+async function removeMember(id){
+  if(!confirm('Remove this person from the trip? Expenses they paid will show "Payer not set".')) return;
+  await tripCall('members/' + id + '/delete/', {});
+}
+
+function showExpenseForm(id){ FORM = { kind: 'expense', id: id }; drawExpenseForm(); }
+
+function drawExpenseForm(){
+  const slot = document.getElementById('expense-form-slot');
+  if(!slot) return;
+  const e = FORM.id ? TRIP.expenses.find(x => x.id === FORM.id) : null;
+  const checked = e && e.split_with.length ? e.split_with : TRIP.members.map(m => m.id);
+  slot.innerHTML = `
+    <div class="inline-form">
+      <h4>${e ? 'Edit expense' : 'New expense'}</h4>
+      <div class="field"><label>CATEGORY</label><select id="x-cat">${CFG.expense_categories.map(c => `<option value="${c.key}">${escapeHtml(c.label)}</option>`).join('')}</select></div>
+      <div class="field"><label>WHAT FOR</label><input type="text" id="x-desc" maxlength="120" placeholder="e.g. Dinner at the beach"></div>
+      <div class="two-col">
+        <div class="field"><label>ESTIMATED (&#8369;)</label><input type="number" id="x-est" min="0" step="0.01"></div>
+        <div class="field"><label>ACTUAL (&#8369;)</label><input type="number" id="x-act" min="0" step="0.01"></div>
+      </div>
+      <div class="field"><label>PAID BY</label><select id="x-paid"><option value="">Not set</option>${TRIP.members.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>SPLIT BETWEEN</label>
+        <div class="check-list">${TRIP.members.map(m => `<label class="check-row"><input type="checkbox" class="x-split" value="${m.id}" ${checked.includes(m.id) ? 'checked' : ''}> ${escapeHtml(m.name)}</label>`).join('')}</div>
+      </div>
+      <div class="field"><label>DATE (OPTIONAL)</label><input type="date" id="x-date"></div>
+      <div class="auth-error" id="form-error"></div>
+      <div class="form-actions">
+        <button class="btn-primary small" onclick="saveExpense()">Save</button>
+        <button class="btn-ghost" onclick="closeForm()">Cancel</button>
+      </div>
+    </div>`;
+  setVal('x-cat', e ? e.category : 'food');
+  setVal('x-desc', e ? e.description : '');
+  setVal('x-est', e && e.estimated ? e.estimated : '');
+  setVal('x-act', e && e.actual != null ? e.actual : '');
+  setVal('x-paid', e && e.paid_by ? e.paid_by : '');
+  setVal('x-date', e ? e.date : '');
+}
+
+async function saveExpense(){
+  const boxes = Array.from(document.querySelectorAll('.x-split'));
+  const picked = boxes.filter(b => b.checked).map(b => Number(b.value));
+  if(picked.length === 0){ formError('Pick at least one person to split with.'); return; }
+  const payload = {
+    category: getVal('x-cat'), description: getVal('x-desc'), estimated: getVal('x-est'), actual: getVal('x-act'),
+    paid_by: getVal('x-paid') || null,
+    split_with: picked.length === boxes.length ? [] : picked,     // empty = everyone
+    date: getVal('x-date')
+  };
+  await tripCall(FORM.id ? 'expenses/' + FORM.id + '/' : 'expenses/', payload);
+}
+async function deleteExpense(id){
+  if(!confirm('Remove this expense?')) return;
+  await tripCall('expenses/' + id + '/delete/', {});
+}
+
+// load the profile once at start-up so defaults (travelers, budget, pace) are ready
+loadProfile();

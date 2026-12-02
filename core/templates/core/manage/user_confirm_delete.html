@@ -1,0 +1,18 @@
+{% extends 'core/manage/base.html' %}
+{% block title %}Delete user{% endblock %}
+{% block content %}
+<div class="panel confirm">
+  <h1>Delete {{ person.first_name|default:person.username }}?</h1>
+  <p>This permanently deletes the account <strong>{{ person.email|default:person.username }}</strong>.</p>
+  <ul>
+    <li>{{ trip_count }} trip{{ trip_count|pluralize }} (with itineraries, bookings and expenses) will be deleted too.</li>
+    <li>{{ saved_count }} saved destination{{ saved_count|pluralize }} will be removed.</li>
+  </ul>
+  <p class="hint">Not sure? <strong>Deactivate</strong> instead: they can't log in, but nothing is lost.</p>
+  <form method="post" class="form-actions">
+    {% csrf_token %}
+    <button class="btn danger solid" type="submit">Yes, delete</button>
+    <a class="btn ghost" href="{% url 'user_list' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

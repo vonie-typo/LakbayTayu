@@ -1,0 +1,46 @@
+{% extends 'core/manage/base.html' %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Insights</p>
+    <h1>Reports</h1>
+    <p class="sub">A snapshot of who is using LakbayTayu and where they want to go.</p>
+  </div>
+  <a class="btn" href="{% url 'admin_reports_csv' %}">Download users CSV</a>
+</div>
+
+<section class="stats">
+  <div class="stat"><span>Total users</span><strong>{{ total_users }}</strong><em>{{ month_new }} new in 30 days</em></div>
+  <div class="stat"><span>Trips planned</span><strong>{{ trips_total }}</strong><em>{{ trips_upcoming }} upcoming &middot; {{ trips_completed }} completed</em></div>
+  <div class="stat"><span>Saved destinations</span><strong>{{ saved_total }}</strong><em>across all users</em></div>
+  <div class="stat"><span>New signups</span><strong>{{ month_new }}</strong><em>last 30 days</em></div>
+</section>
+
+<section class="panel">
+  <h2>Signups, last 30 days</h2>
+  <div class="chart dense">
+    {% for b in bars %}
+    <div class="bar-col" title="{{ b.date|date:'M j' }}: {{ b.count }} signup{{ b.count|pluralize }}">
+      <div class="bar-area"><span class="bar-n">{{ b.count }}</span><div class="bar{% if b.top %} top{% endif %}" style="height:{{ b.height }}%"></div></div>
+      <span class="bar-l">{{ b.label }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="two-col">
+  <section class="panel">
+    <h2>Most saved destinations</h2>
+    {% for r in top_saved %}
+    <div class="hbar"><span class="hbar-name">{{ r.name }}</span><div class="hbar-track"><div class="hbar-fill" style="width:{{ r.pct }}%"></div></div><span class="hbar-n">{{ r.n }}</span></div>
+    {% empty %}<p class="soft empty-small">Nothing saved yet.</p>{% endfor %}
+  </section>
+  <section class="panel">
+    <h2>Most planned destinations</h2>
+    {% for r in top_planned %}
+    <div class="hbar"><span class="hbar-name">{{ r.name }}</span><div class="hbar-track"><div class="hbar-fill alt" style="width:{{ r.pct }}%"></div></div><span class="hbar-n">{{ r.n }}</span></div>
+    {% empty %}<p class="soft empty-small">No trips planned yet.</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

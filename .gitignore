@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+venv/
+.env
+
+# databases hold real accounts
+*.sqlite3
+
+# local tools, packages and deliverables
+.claude/
+*.zip
+*.mp4
+LakbayTayu_AI_Prompts.pdf
+*.docx

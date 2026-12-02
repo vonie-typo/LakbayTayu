@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="LakbayTayu logo">
+  <!-- badge -->
+  <circle cx="100" cy="100" r="95" fill="#fbf8ef" stroke="#d8cfc0" stroke-width="6"/>
+  <defs><clipPath id="lt-clip"><circle cx="100" cy="100" r="92"/></clipPath></defs>
+  <g clip-path="url(#lt-clip)">
+  <!-- sun -->
+  <circle cx="126" cy="64" r="21" fill="#f5a623"/>
+  <!-- mountain + snow cap -->
+  <polygon points="66,100 98,46 121,82 135,66 164,100" fill="#2a6fa8"/>
+  <polygon points="98,46 86,67 94,62 101,71 108,61 114,69 121,82" fill="#ffffff"/>
+  <!-- trees -->
+  <polygon points="146,92 151,76 156,92" fill="#3f8a46"/>
+  <polygon points="156,96 161,82 166,96" fill="#2f7a3a"/>
+  <!-- hills + trail -->
+  <path d="M32 130 Q76 98 122 108 Q150 114 174 106 Q156 136 96 144 Q50 148 32 130 Z" fill="#8cbf4f"/>
+  <path d="M58 150 Q112 106 172 118 Q150 152 58 150 Z" fill="#f2a63b"/>
+  <path d="M72 147 Q112 122 160 126" fill="none" stroke="#f6e08a" stroke-width="5" stroke-linecap="round"/>
+  <!-- compass -->
+  <path d="M40 98 A32 32 0 0 1 70 66" fill="none" stroke="#2a6fa8" stroke-width="7" stroke-linecap="round"/>
+  <path d="M60 52 L66 92 L94 98 L66 104 L60 146 L54 104 L26 98 L54 92 Z" fill="#1f5f9b"/>
+  <text x="60" y="47" font-family="Poppins,Arial,sans-serif" font-weight="800" font-size="13" fill="#f2793c" text-anchor="middle">N</text>
+  <!-- arrow swoosh -->
+  <path d="M50 142 C68 120 90 102 110 92" fill="none" stroke="#f2793c" stroke-width="9" stroke-linecap="round"/>
+  <polygon points="98,80 126,84 112,108" fill="#f2793c"/>
+  <!-- hikers -->
+  <g stroke-linecap="round">
+    <g><line x1="118" y1="130" x2="116" y2="142" stroke="#1d3557" stroke-width="3"/><line x1="122" y1="130" x2="125" y2="142" stroke="#1d3557" stroke-width="3"/>
+       <rect x="114" y="115" width="12" height="17" rx="5" fill="#e5692c"/><circle cx="120" cy="109" r="5.5" fill="#c98a5e"/><rect x="111" y="117" width="5" height="11" rx="2" fill="#2a6fa8"/></g>
+    <g><line x1="136" y1="127" x2="134" y2="140" stroke="#1d3557" stroke-width="3"/><line x1="140" y1="127" x2="143" y2="140" stroke="#1d3557" stroke-width="3"/>
+       <rect x="132" y="112" width="12" height="17" rx="5" fill="#f0b83a"/><circle cx="138" cy="106" r="5.5" fill="#8a5a3c"/><rect x="129" y="114" width="5" height="11" rx="2" fill="#2a6fa8"/></g>
+    <g><line x1="154" y1="130" x2="152" y2="142" stroke="#1d3557" stroke-width="3"/><line x1="158" y1="130" x2="161" y2="142" stroke="#1d3557" stroke-width="3"/>
+       <rect x="150" y="115" width="12" height="17" rx="5" fill="#3a9a8a"/><circle cx="156" cy="109" r="5.5" fill="#d9a074"/><rect x="147" y="117" width="5" height="11" rx="2" fill="#e5692c"/></g>
+  </g>
+  </g>
+</svg>

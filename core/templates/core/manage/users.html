@@ -1,0 +1,62 @@
+{% extends 'core/manage/base.html' %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Manage</p>
+    <h1>Users</h1>
+    <p class="sub">{{ total }} user{{ total|pluralize }} &middot; {{ inactive }} deactivated. A deactivated user can no longer log in.</p>
+  </div>
+  <a class="btn" href="{% url 'admin_reports_csv' %}">Download CSV</a>
+</div>
+
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search name or email">
+  <select name="filter" onchange="this.form.submit()">
+    <option value="">Everyone</option>
+    <option value="active"{% if filter == 'active' %} selected{% endif %}>Active users</option>
+    <option value="inactive"{% if filter == 'inactive' %} selected{% endif %}>Deactivated</option>
+    <option value="admin"{% if filter == 'admin' %} selected{% endif %}>Admins</option>
+  </select>
+  <button class="btn" type="submit">Search</button>
+  {% if q or filter %}<a class="btn ghost" href="{% url 'user_list' %}">Clear</a>{% endif %}
+</form>
+
+<section class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Email</th><th>Joined</th><th>Trips</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><strong>{{ u.first_name|default:"—" }}</strong></td>
+          <td class="soft">{{ u.email|default:u.username }}</td>
+          <td class="soft">{{ u.date_joined|date:"M j, Y" }}</td>
+          <td>{{ u.trip_count }}</td>
+          <td>
+            {% if u.is_staff or u.is_superuser %}<span class="pill admin">Admin</span>
+            {% else %}
+            <form method="post" action="{% url 'user_toggle' u.pk %}" class="inline">
+              {% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+              <button class="pill {% if u.is_active %}live{% else %}draft{% endif %}" type="submit" title="Click to {% if u.is_active %}deactivate{% else %}reactivate{% endif %}">{% if u.is_active %}Active{% else %}Deactivated{% endif %}</button>
+            </form>
+            {% endif %}
+          </td>
+          <td class="right">
+            {% if u.is_staff or u.is_superuser %}<span class="soft">&mdash;</span>
+            {% else %}
+            <span class="icons">
+              <a class="icon-btn" href="{% url 'user_delete' u.pk %}" title="Delete"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></a>
+            </span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="empty">No users match your search.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<p class="sub">Admin accounts are managed in the <a class="link" href="{% url 'admin:auth_user_changelist' %}">Django admin</a>.</p>
+{% endblock %}
