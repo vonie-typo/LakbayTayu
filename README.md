@@ -231,7 +231,12 @@ python manage.py collectstatic --noinput
 python manage.py createsuperuser
 python manage.py create_demo_account
 python manage.py seed_demo_users
+python manage.py preload_places
 ```
+
+   `preload_places` fetches the Wikipedia summary, photos, restaurants and hotels of every destination ahead of time
+   (about 2 minutes), so destination pages open instantly. The info is kept for 7 days; **run it again before a demo**.
+   (Scheduled tasks need a paid PythonAnywhere plan, so on the free plan it is run by hand.)
 
 5. **Web** tab: **Add a new web app**, then **Manual configuration** (not "Django"), then **Python 3.13**. Then on the web app page:
    - **Virtualenv:** `/home/<username>/LakbayTayu/venv`
