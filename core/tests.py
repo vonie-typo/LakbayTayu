@@ -142,13 +142,32 @@ WIKI_SAMPLE = {'extract': 'Boracay is a small island.', 'type': 'standard',
                'content_urls': {'desktop': {'page': 'https://en.wikipedia.org/wiki/Boracay'}}}
 
 
+OSM_SAMPLE = [
+    {'name': 'Quiet Diner', 'type': 'restaurant', 'lat': '11.9700', 'lon': '121.9248', 'importance': 0,
+     'extratags': {}, 'address': {'road': 'Main Road'}},
+    {'name': 'Well Known Grill', 'type': 'restaurant', 'lat': '11.9800', 'lon': '121.9248', 'importance': 0,
+     'extratags': {'cuisine': 'filipino', 'website': 'https://grill.example', 'phone': '+63 900 000 0000'},
+     'address': {'road': 'Beach Road', 'village': 'Balabag'}},
+    {'name': '', 'type': 'restaurant', 'lat': '11.97', 'lon': '121.92', 'extratags': {}},
+    {'name': 'Seaside Resort', 'type': 'resort', 'lat': '11.9680', 'lon': '121.9250', 'importance': 0,
+     'extratags': {'stars': '4'}, 'address': {'road': 'White Beach Path'}},
+]
+
+
 def fake_get_json(url, headers):
-    return WIKI_SAMPLE if 'wikipedia.org' in url else FSQ_SAMPLE
+    if 'wikipedia.org' in url:
+        return WIKI_SAMPLE
+    if 'nominatim.openstreetmap.org' in url:
+        return OSM_SAMPLE
+    return FSQ_SAMPLE
 
 
 class PlaceInfoServiceTests(TestCase):
     def setUp(self):
         cache.clear()
+        gap = mock.patch.object(places_service, 'NOMINATIM_GAP', 0)    # no 1-second spacing in tests
+        gap.start()
+        self.addCleanup(gap.stop)
 
     @override_settings(FOURSQUARE_API_KEY='test-key')
     def test_results_sorted_by_rating_and_cached(self):
@@ -162,12 +181,49 @@ class PlaceInfoServiceTests(TestCase):
         self.assertEqual(info['restaurants'][0]['rating'], 9.1)
         self.assertIn('small island', info['wikipedia']['extract'])
 
-    @override_settings(FOURSQUARE_API_KEY='')
-    def test_no_key_means_no_places_but_wikipedia_still_works(self):
+    @override_settings(FOURSQUARE_API_KEY='test-key')
+    def test_foursquare_results_are_marked_as_rated(self):
         with mock.patch.object(places_service, '_get_json', side_effect=fake_get_json):
+            info = places_service.get_place_info(DESTINATIONS_BY_KEY['boracay'])
+        self.assertEqual(info['places_source'], 'foursquare')
+        self.assertTrue(info['ratings_enabled'])
+
+    @override_settings(FOURSQUARE_API_KEY='')
+    def test_no_key_uses_openstreetmap_and_wikipedia_still_works(self):
+        with mock.patch.object(places_service, '_get_json', side_effect=fake_get_json) as m:
             info = places_service.get_place_info(DESTINATIONS_BY_KEY['baguio'])
+        self.assertFalse(any('foursquare' in c.args[0] for c in m.call_args_list))   # no key: Foursquare is not asked
+        self.assertEqual(info['places_source'], 'openstreetmap')
+        self.assertFalse(info['ratings_enabled'])                                     # OpenStreetMap has no ratings
+        self.assertTrue(info['restaurants'])
+        self.assertIsNotNone(info['wikipedia'])
+
+    def test_openstreetmap_places_best_documented_first(self):
+        rows = places_service._parse_osm(OSM_SAMPLE, 11.9674, 121.9248, 'restaurant')
+        names = [r['name'] for r in rows]
+        self.assertEqual(names[0], 'Well Known Grill')          # has cuisine, website and phone
+        self.assertNotIn('', names)                             # places without a name are skipped
+        self.assertEqual(rows[0]['category'], 'Filipino restaurant')
+        self.assertEqual(rows[0]['address'], 'Beach Road, Balabag')
+        self.assertIsNone(rows[0]['rating'])
+        self.assertTrue(1000 < rows[0]['distance'] < 1500)       # metres from the destination
+
+    def test_openstreetmap_hotel_stars(self):
+        rows = places_service._parse_osm(OSM_SAMPLE, 11.9674, 121.9248, 'hotel')
+        resort = [r for r in rows if r['name'] == 'Seaside Resort'][0]
+        self.assertEqual(resort['stars'], 4)
+        self.assertEqual(resort['category'], '4-star resort')
+
+    @override_settings(FOURSQUARE_API_KEY='')
+    def test_openstreetmap_failure_does_not_crash(self):
+        def only_wiki(url, headers):
+            if 'nominatim' in url:
+                raise OSError('offline')
+            return WIKI_SAMPLE
+        with mock.patch.object(places_service, '_get_json', side_effect=only_wiki):
+            info = places_service.get_place_info(DESTINATIONS_BY_KEY['cebu'])
         self.assertEqual(info['restaurants'], [])
-        self.assertFalse(info['ratings_enabled'])
+        self.assertEqual(info['places_source'], '')
         self.assertIsNotNone(info['wikipedia'])
 
     @override_settings(FOURSQUARE_API_KEY='test-key')
@@ -181,6 +237,9 @@ class PlaceInfoServiceTests(TestCase):
 class PlaceInfoApiTests(TestCase):
     def setUp(self):
         cache.clear()
+        gap = mock.patch.object(places_service, 'NOMINATIM_GAP', 0)
+        gap.start()
+        self.addCleanup(gap.stop)
         self.user = User.objects.create_user('ana@example.com', 'ana@example.com', PASSWORD)
 
     def test_requires_login(self):
@@ -1166,3 +1225,39 @@ class SeedDemoUsersTests(TestCase):
 
         call_command('seed_demo_users', '--remove', stdout=io.StringIO())
         self.assertFalse(User.objects.filter(username__endswith='@example.com').exists())
+
+
+class CreateDemoAccountTests(TestCase):
+    """python manage.py create_demo_account makes the Christian Jade traveler from README.md."""
+
+    def test_creates_a_complete_demo_traveler_and_can_run_again(self):
+        from .management.commands import create_demo_account as demo
+        call_command('create_demo_account', stdout=io.StringIO())
+        user = User.objects.get(username=demo.EMAIL)
+        self.assertEqual(user.first_name, 'Christian Jade')
+        self.assertFalse(user.is_staff)
+        self.assertTrue(self.client.login(username=demo.EMAIL, password=demo.PASSWORD))
+        self.assertEqual(user.saved_destinations.count(), 6)
+        self.assertTrue(TravelerProfile.objects.filter(user=user).exists())
+
+        upcoming = user.trips.get(name='El Nido Island Hopping')
+        self.assertEqual(upcoming.status, 'upcoming')
+        self.assertIsNotNone(upcoming.origin_lat)
+        self.assertGreaterEqual(upcoming.items.exclude(lat=None).count(), 5)       # itinerary stops on the map
+        self.assertEqual(set(upcoming.bookings.values_list('kind', flat=True)), {'flight', 'hotel', 'car', 'tour'})
+        self.assertEqual(upcoming.members.count(), 3)
+        self.assertTrue(upcoming.expenses.filter(actual=None).exists())            # some costs not spent yet
+        self.assertEqual(user.trips.get(name='Boracay Weekend').status, 'completed')
+
+        call_command('create_demo_account', stdout=io.StringIO())                  # again: reset, not duplicated
+        self.assertEqual(User.objects.filter(username=demo.EMAIL).count(), 1)
+        self.assertEqual(user.trips.count(), 2)
+        self.assertEqual(user.saved_destinations.count(), 6)
+
+    def test_trip_page_data_loads_for_the_demo_traveler(self):
+        from .management.commands import create_demo_account as demo
+        call_command('create_demo_account', stdout=io.StringIO())
+        self.client.login(username=demo.EMAIL, password=demo.PASSWORD)
+        trips = self.client.get(reverse('trips_api')).json()['trips']
+        self.assertEqual(len(trips), 2)
+        self.assertTrue(all(t['dest'] for t in trips))

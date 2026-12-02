@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261202e">
+<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261202f">
 {% endblock %}
 
 {% block content %}
@@ -383,11 +383,11 @@
         <div id="detail-live">
           <div class="detail-label" id="live-wiki-label" style="display:none;">From Wikipedia</div>
           <div class="detail-about" id="live-wiki"></div>
-          <div class="detail-label">Top rated restaurants</div>
+          <div class="detail-label" id="live-restaurants-label">Top rated restaurants</div>
           <div id="live-restaurants" class="place-list"></div>
-          <div class="detail-label">Top rated hotels</div>
+          <div class="detail-label" id="live-hotels-label">Top rated hotels</div>
           <div id="live-hotels" class="place-list"></div>
-          <p class="live-credit">Live info and extra photos from Wikipedia (Wikimedia Commons) and Foursquare. Cached for up to a day.</p>
+          <p class="live-credit" id="live-credit">Live info and extra photos from Wikipedia (Wikimedia Commons), with restaurants and hotels from Foursquare or OpenStreetMap. Cached for up to a day.</p>
         </div>
         <button class="save-pill" id="detail-save-btn" onclick="toggleSaved(currentDetailKey)">&#9825; Save destination</button>
         <button class="back-pill" onclick="goBack()">&#8592; Back</button>
@@ -418,6 +418,6 @@
   const PROFILE_URL = "{% url 'profile_api' %}";
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="{% static 'core/script.js' %}?v=20261129b"></script>
+<script src="{% static 'core/script.js' %}?v=20261202"></script>
 <script src="{% static 'core/planner.js' %}?v=20261118"></script>
 {% endblock %}

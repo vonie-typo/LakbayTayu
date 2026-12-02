@@ -12,3 +12,6 @@ venv/
 *.mp4
 LakbayTayu_AI_Prompts.pdf
 *.docx
+
+# collected by "python manage.py collectstatic" on the server
+staticfiles/

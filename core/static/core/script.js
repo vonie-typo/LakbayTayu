@@ -454,16 +454,31 @@ const NAV_TABS = ['home','places','tips','profile'];
   }
 
   // ============ LIVE INFO (Wikipedia + Foursquare, via our server) ============
-  function renderPlaceList(elId, items, enabled){
+  function formatDistance(m){
+    if(typeof m !== 'number') return '';
+    return m < 1000 ? `${Math.round(m / 10) * 10} m away` : `${(m / 1000).toFixed(1)} km away`;
+  }
+
+  // Foursquare gives visitor ratings ("Top rated"); OpenStreetMap only lists places ("nearby").
+  function labelPlaceLists(source){
+    const rated = source !== 'openstreetmap';
+    document.getElementById('live-restaurants-label').textContent = rated ? 'Top rated restaurants' : 'Restaurants nearby';
+    document.getElementById('live-hotels-label').textContent = rated ? 'Top rated hotels' : 'Hotels nearby';
+  }
+
+  function renderPlaceList(elId, items, source){
     const el = document.getElementById(elId);
     if(!items || items.length === 0){
-      el.innerHTML = '<p class="empty-note">' + (enabled ? 'Nothing found nearby right now.' : 'Not available yet.') + '</p>';
+      el.innerHTML = '<p class="empty-note">' + (source === '' ? 'Not available right now. Check your connection and open the place again later.' : 'Nothing found nearby right now.') + '</p>';
       return;
     }
     el.innerHTML = items.map(p => {
-      const rating = (p.rating === null || p.rating === undefined) ? '' : `<span class="rating">★ ${Number(p.rating).toFixed(1)}</span>`;
+      let badge = '';
+      if(p.rating !== null && p.rating !== undefined) badge = `<span class="rating" title="Visitor rating out of 10">★ ${Number(p.rating).toFixed(1)}</span>`;
+      else if(p.stars) badge = `<span class="rating" title="${Number(p.stars)}-star hotel">${'★'.repeat(Math.min(5, Number(p.stars)))}</span>`;
       const meta = [p.category, p.address].filter(Boolean).map(escapeHtml).join(' · ');
-      return `<div class="place-item"><div class="pi-main"><h5>${escapeHtml(p.name)}</h5><span>${meta}</span></div>${rating}</div>`;
+      const dist = formatDistance(p.distance);
+      return `<div class="place-item"><div class="pi-main"><h5>${escapeHtml(p.name)}</h5><span>${meta}</span>${dist ? `<span class="pi-dist">${dist}</span>` : ''}</div>${badge}</div>`;
     }).join('');
   }
 
@@ -490,8 +505,10 @@ const NAV_TABS = ['home','places','tips','profile'];
       }
       addExtraPhotos(key, data.photos);
       addBrowserPhotos(key, 2 - (data.photos || []).length);   // server could not get them: ask Wikipedia from the browser
-      renderPlaceList('live-restaurants', data.restaurants, data.ratings_enabled);
-      renderPlaceList('live-hotels', data.hotels, data.ratings_enabled);
+      const source = data.places_source || '';
+      labelPlaceLists(source);
+      renderPlaceList('live-restaurants', data.restaurants, source);
+      renderPlaceList('live-hotels', data.hotels, source);
     }catch(e){
       if(e.status === 401){ window.location.reload(); return; }
       if(currentDetailKey !== key) return;

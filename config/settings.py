@@ -16,19 +16,44 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# ---- optional .env file (next to manage.py) -------------------------------------------
+# Lets you keep API keys out of the code. Never commit the .env file.
+_env_file = BASE_DIR / '.env'
+if _env_file.is_file():
+    for _line in _env_file.read_text(encoding='utf-8').splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith('#') and '=' in _line:
+            _k, _, _v = _line.partition('=')
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-# The real key lives in .env as DJANGO_SECRET_KEY (set further down, after .env is read).
-# This fallback is only so a fresh copy runs; never use it on a real server.
-SECRET_KEY = 'django-insecure-dev-only-set-DJANGO_SECRET_KEY-in-env'
+# The real key lives in .env as DJANGO_SECRET_KEY. The fallback is only so a fresh copy runs on your own PC.
+_DEV_KEY = 'django-insecure-dev-only-set-DJANGO_SECRET_KEY-in-env'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or _DEV_KEY
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# On your PC it stays on; on a live server put DJANGO_DEBUG=0 in .env.
+DEBUG = os.environ.get('DJANGO_DEBUG', '1').strip().lower() not in ('0', 'false', 'no', 'off')
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.1.9']
+# Extra web addresses come from .env, e.g. DJANGO_ALLOWED_HOSTS=yourname.pythonanywhere.com
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.1.9'] + [
+    h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()]
+CSRF_TRUSTED_ORIGINS = [f'https://{h}' for h in ALLOWED_HOSTS if h not in ('localhost', '127.0.0.1')]
+
+if not DEBUG:
+    if SECRET_KEY == _DEV_KEY:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('Set DJANGO_SECRET_KEY in .env before running with DJANGO_DEBUG=0.')
+    # live site over HTTPS: cookies only travel over HTTPS, and Django trusts the host's HTTPS header
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 
 
 # Application definition
@@ -121,6 +146,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+# python manage.py collectstatic copies every CSS, JS and image file here; the live server serves this folder.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
 # Email: set up further down, after the .env file is read (see "email" section).
@@ -130,19 +157,6 @@ LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
 
-
-# ---- optional .env file (next to manage.py) -------------------------------------------
-# Lets you keep API keys out of the code. Never commit the .env file.
-_env_file = BASE_DIR / '.env'
-if _env_file.is_file():
-    for _line in _env_file.read_text(encoding='utf-8').splitlines():
-        _line = _line.strip()
-        if _line and not _line.startswith('#') and '=' in _line:
-            _k, _, _v = _line.partition('=')
-            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
-
-# ---- secret key from .env ------------------------------------------------------------------
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or SECRET_KEY
 
 # ---- live place info (core/places_service.py) -------------------------------------------
 # Foursquare "service key". Leave empty to hide restaurants/hotels (Wikipedia still works).

@@ -1345,3 +1345,7 @@
 #phoneApp.light-mode .home-split .tip-card::before{ background:#2f7d4f; }
 #phoneApp.light-mode .upcoming-trip-empty{ border-color:#d8d2ba; }
 #phoneApp.light-mode .home-hero .home-title{ color:#fff; }
+
+/* restaurants and hotels: distance under the address */
+.place-item .pi-dist{ color:var(--lime-soft); font-weight:600; margin-top:2px; }
+#phoneApp.light-mode .place-item .pi-dist{ color:#2f7d4f; }

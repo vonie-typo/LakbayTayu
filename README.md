@@ -98,6 +98,28 @@ ipconfig
 
 ## Run each command one at a time
 
+## Demo account
+
+A ready-made traveler account for trying the app or presenting it:
+
+| Name | Email (login) | Password |
+|------|---------------|----------|
+| Christian Jade | `christian.jade@example.com` | `LakbayTayu-Demo-2026` |
+
+It has a traveler profile, **6 saved destinations** (El Nido, Coron, Siargao, Batanes, Bohol, Vigan), a **complete
+upcoming trip** ("El Nido Island Hopping": 5-day itinerary with map stops, flight, hotel, van and tour bookings, 3 group
+members, budget and expenses) and a **completed trip** ("Boracay Weekend") in Trip History.
+
+The database is not included in the repository, so on a fresh copy create the account with:
+
+```
+python manage.py create_demo_account
+```
+
+Trip dates are counted from the day you run it, so run it again before a demo to keep the El Nido trip "upcoming".
+Running it again also resets the password above and rebuilds the two trips. This is a demo account only; never reuse
+its password anywhere else.
+
 ## Using the app
 
 - **Log in** with your email and password. Create an account on the Sign Up page.
@@ -137,10 +159,13 @@ Venv/
   saved places) so the dashboard and Reports charts have something to show. They use `@example.com` emails and have no
   usable password, so nobody can log in as them. Run it again before a demo to move their sign-up dates back to "recent",
   and `python manage.py seed_demo_users --remove` deletes them.
-- **Live place info:** each destination page shows a Wikipedia summary (no key needed) plus top rated
-  restaurants and hotels from Foursquare. For the Foursquare part, copy `.env.example` to `.env` and paste
-  your service key after `FOURSQUARE_API_KEY=`, then restart the server. Without a key, only the
-  Wikipedia part shows. Results are fetched by the server and cached for a day.
+- **Live place info:** each destination page shows a Wikipedia summary (no key needed) plus restaurants and hotels.
+  - **Without any key** they come from OpenStreetMap (free): named places around the destination with cuisine, hotel
+    stars, address and distance, shown as "Restaurants nearby" and "Hotels nearby". OpenStreetMap has no visitor ratings.
+  - **With a Foursquare key** they become "Top rated restaurants" and "Top rated hotels", best rated first. Copy
+    `.env.example` to `.env`, paste your service key after `FOURSQUARE_API_KEY=`, then restart the server. (Ratings
+    are a Foursquare premium field; on a plan without them the places still show, just without the score.)
+  - Results are fetched by the server and cached for a day.
 - Passwords must follow Django's validators: at least 8 characters, not too common,
   and not all numbers.
 - Images are already optimized (about 1000px wide). Keep new photos around that size.
@@ -161,6 +186,79 @@ Venv/
   `<key>-1.jpg`, `<key>-2.jpg`, ... (`.jpg .jpeg .png .webp`), for example `elnido-1.jpg`; they show first.
   Run `python manage.py photo_status` to list each place's key and how many local photos it has.
 - Amounts are in Philippine pesos. Trip data (itinerary, bookings, expenses, group members) is stored per user in the database.
+
+## Putting it online (PythonAnywhere)
+
+Replace `<username>` with your PythonAnywhere username everywhere below. The site will be at
+`https://<username>.pythonanywhere.com`.
+
+1. Make a free account at https://www.pythonanywhere.com (Beginner plan).
+2. Open a **Bash console** (Consoles tab) and get the code and its packages:
+
+```
+git clone https://github.com/vonie-typo/LakbayTayu.git
+cd LakbayTayu
+python3.13 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+3. Create the server's `.env` (still in the console). Make a new secret key with the first command, then put it in:
+
+```
+python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"
+nano .env
+```
+
+   Put these lines in `.env` (save with Ctrl+O, Enter, then Ctrl+X):
+
+```
+DJANGO_SECRET_KEY=<the key you just made>
+DJANGO_DEBUG=0
+DJANGO_ALLOWED_HOSTS=<username>.pythonanywhere.com
+GMAIL_ADDRESS=
+GMAIL_APP_PASSWORD=
+```
+
+4. Set up the database, the static files and the accounts:
+
+```
+python manage.py migrate
+python manage.py collectstatic --noinput
+python manage.py createsuperuser
+python manage.py create_demo_account
+python manage.py seed_demo_users
+```
+
+5. **Web** tab: **Add a new web app**, then **Manual configuration** (not "Django"), then **Python 3.13**. Then on the web app page:
+   - **Virtualenv:** `/home/<username>/LakbayTayu/venv`
+   - **Source code** and **Working directory:** `/home/<username>/LakbayTayu`
+   - **WSGI configuration file:** open it, delete everything, and paste:
+
+```python
+import os
+import sys
+
+path = '/home/<username>/LakbayTayu'
+if path not in sys.path:
+    sys.path.insert(0, path)
+os.environ['DJANGO_SETTINGS_MODULE'] = 'config.settings'
+
+from django.core.wsgi import get_wsgi_application
+application = get_wsgi_application()
+```
+
+   - **Static files:** URL `/static/`, Directory `/home/<username>/LakbayTayu/staticfiles`
+   - **Force HTTPS:** on
+   - Press the green **Reload** button and open `https://<username>.pythonanywhere.com`.
+
+**Updating the live site later:** push your changes to GitHub, then in a PythonAnywhere Bash console run
+`cd LakbayTayu && git pull && source venv/bin/activate && python manage.py migrate && python manage.py collectstatic --noinput`,
+and press **Reload** on the Web tab.
+
+Notes for the free plan: the site must be renewed once a month from the Web tab (one click), and the server can only
+reach websites on PythonAnywhere's allowlist. Wikipedia is on it; if restaurants, hotels or the reset emails do not work
+online, check the error log on the Web tab.
 
 ## Troubleshooting
 
