@@ -1261,3 +1261,26 @@ class CreateDemoAccountTests(TestCase):
         trips = self.client.get(reverse('trips_api')).json()['trips']
         self.assertEqual(len(trips), 2)
         self.assertTrue(all(t['dest'] for t in trips))
+
+
+class PreloadPlacesTests(TestCase):
+    """python manage.py preload_places fills the place-info cache for every Live destination."""
+
+    def setUp(self):
+        from .management.commands import preload_places
+        cache.clear()
+        for target, name in ((places_service, 'NOMINATIM_GAP'), (preload_places, 'PAUSE')):
+            patcher = mock.patch.object(target, name, 0)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    @override_settings(FOURSQUARE_API_KEY='')
+    def test_preloads_every_live_destination_once(self):
+        Destination.objects.filter(key='cebu').update(status='draft')          # drafts are skipped
+        with mock.patch.object(places_service, '_get_json', side_effect=fake_get_json) as m:
+            call_command('preload_places', stdout=io.StringIO())
+            first = m.call_count
+            call_command('preload_places', stdout=io.StringIO())               # already cached: no new calls
+            self.assertEqual(m.call_count, first)
+        self.assertIsNotNone(cache.get('place-info-v3:boracay'))
+        self.assertIsNone(cache.get('place-info-v3:cebu'))

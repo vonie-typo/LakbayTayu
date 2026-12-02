@@ -265,6 +265,7 @@ const NAV_TABS = ['home','places','tips','profile'];
         <div class="top-line">
           <h4>${escapeHtml(t.name)}</h4>
           <span class="right">
+            ${tripCountdown(t) ? `<span class="trip-countdown small">${tripCountdown(t)}</span>` : ''}
             <span class="trip-badge ${t.status}">${t.status === 'upcoming' ? 'Upcoming' : 'Completed'}</span>
             <button class="trip-delete" onclick="event.stopPropagation(); deleteTrip(${Number(t.id)})" aria-label="Delete trip">&#10005;</button>
           </span>
@@ -341,6 +342,7 @@ const NAV_TABS = ['home','places','tips','profile'];
   }
 
   function renderUpcomingTripCard(){
+    renderTripReminder();
     const container = document.getElementById('home-upcoming-trip');
     if(!container) return;
     const trips = TRIPS.filter(t => t.status === 'upcoming');
@@ -354,14 +356,76 @@ const NAV_TABS = ['home','places','tips','profile'];
     }
     trips.sort((a,b)=> new Date(a.start) - new Date(b.start));
     const next = trips[0];
+    const countdown = tripCountdown(next);
     container.innerHTML = `
       <div class="upcoming-trip-card">
         <div class="info">
+          ${countdown ? `<span class="trip-countdown${daysUntil(next.start) <= REMINDER_DAYS ? ' soon' : ''}">${countdown}</span>` : ''}
           <h4>${escapeHtml(next.name)}</h4>
           <p>${formatDateRange(next.start, next.end)} · ${escapeHtml(next.destination)}</p>
         </div>
         <button class="view-btn" onclick="openTrip(${Number(next.id)})">View</button>
       </div>`;
+  }
+
+  // ============ TRIP COUNTDOWN AND IN-APP REMINDER ============
+  // A trip that starts within REMINDER_DAYS (or is happening now) shows a reminder banner on Home.
+  // It can be dismissed for the day, and turned off with "Trip reminders" in Settings.
+  var REMINDER_DAYS = 7;          // var: the Home card may be drawn before this line runs
+
+  function localDateStr(d = new Date()){
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // whole days from today to a 'YYYY-MM-DD' date (negative = in the past)
+  function daysUntil(dateStr){
+    const target = new Date(dateStr + 'T00:00:00');
+    const today = new Date(localDateStr() + 'T00:00:00');
+    return Math.round((target - today) / 86400000);
+  }
+
+  function tripCountdown(t){
+    const start = daysUntil(t.start), end = daysUntil(t.end);
+    if(end < 0) return '';
+    if(start > 1) return `Starts in ${start} days`;
+    if(start === 1) return 'Starts tomorrow';
+    if(start === 0) return 'Starts today';
+    return `Day ${1 - start} of ${end - start + 1}`;
+  }
+
+  function reminderDismissKey(){ return 'lakbaytayu_reminder_dismissed_' + CURRENT_USER; }
+
+  function renderTripReminder(){
+    const box = document.getElementById('home-reminder');
+    if(!box) return;
+    const soon = getPrefs().trip_reminders === false ? null :
+      TRIPS.filter(t => t.status === 'upcoming' && daysUntil(t.start) <= REMINDER_DAYS)
+           .sort((a, b) => a.start.localeCompare(b.start))[0];
+    let dismissed = null;
+    try{ dismissed = localStorage.getItem(reminderDismissKey()); }catch(e){}
+    if(!soon || dismissed === localDateStr() + ':' + soon.id){ box.innerHTML = ''; return; }
+
+    const started = daysUntil(soon.start) <= 0 && daysUntil(soon.start) !== 0;
+    const startLabel = new Date(soon.start + 'T00:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
+    const title = started ? 'Enjoy your trip!' : (daysUntil(soon.start) === 0 ? 'Your trip starts today!' : 'Trip coming up');
+    const text = started
+      ? `${escapeHtml(soon.name)}: ${tripCountdown(soon).toLowerCase()}. Check today's plan in the itinerary.`
+      : `${escapeHtml(soon.name)} to ${escapeHtml(soon.destination)} ${tripCountdown(soon).toLowerCase()} (${startLabel}). Check your bookings and packing list.`;
+    box.innerHTML = `
+      <div class="trip-reminder" role="status">
+        <span class="tr-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></span>
+        <div class="tr-text"><b>${title}</b><span>${text}</span></div>
+        <div class="tr-actions">
+          <button class="tr-btn" onclick="openTrip(${Number(soon.id)})">View trip</button>
+          <button class="tr-btn ghost" onclick="showScreen('tips')">Packing list</button>
+        </div>
+        <button class="tr-close" onclick="dismissTripReminder(${Number(soon.id)})" aria-label="Hide this reminder for today">&#10005;</button>
+      </div>`;
+  }
+
+  function dismissTripReminder(id){
+    try{ localStorage.setItem(reminderDismissKey(), localDateStr() + ':' + id); }catch(e){}
+    renderTripReminder();
   }
 
   function renderHomeTip(){
@@ -567,6 +631,7 @@ const NAV_TABS = ['home','places','tips','profile'];
   function togglePref(el){
     el.classList.toggle('on');
     setPref(el.dataset.pref, el.classList.contains('on'));
+    if(el.dataset.pref === 'trip_reminders') renderTripReminder();
   }
 
   function applyPrefs(){

@@ -15,6 +15,9 @@ A mobile-style travel app for discovering destinations in the Philippines, built
   - **Bookings hub**: flights, hotels, car rentals and tours with confirmation numbers, check-in/out times, cost, and booking links
   - **Budget & expenses**: estimated vs actual, category breakdown, budget limit, and group splitting with a "settle up" summary
 - Trip history and a packing checklist
+- **Trip reminders in the app:** every upcoming trip shows a countdown ("Starts in 3 days", "Day 2 of 5"), and during
+  the 7 days before a trip a reminder banner appears on Home with View trip and Packing list buttons. It can be hidden
+  for the day, or turned off with "Trip reminders on Home" in Settings. (No emails or phone notifications.)
 - **Admin dashboard** at `/manage/` (staff accounts only, own login at `/manage/login/`): overview numbers and a signups chart, plus pages to manage **Destinations** and **Travel Tips** (add, edit, delete, **Live** or **Draft**), **Users** (deactivate or delete), **Reports** (with a users CSV download) and **Settings** (your name, email and password)
 - Admin accounts (staff / superuser) are kept separate from app users: they cannot log in to the app, and regular users cannot enter `/manage/`. Make a normal account on the Sign Up page to try the app.
 - Django admin panel at `/admin/`

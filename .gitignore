@@ -15,3 +15,6 @@ LakbayTayu_AI_Prompts.pdf
 
 # collected by "python manage.py collectstatic" on the server
 staticfiles/
+
+# cached live place info and login lockouts
+.django_cache/

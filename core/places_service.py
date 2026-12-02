@@ -44,6 +44,7 @@ WIKIMEDIA_PHOTO_HOSTS = ('https://upload.wikimedia.org/', 'https://thumb.wikimed
 PHOTO_SKIP_WORDS = ('map', 'flag', 'seal', 'logo', 'coat_of_arms', 'locator', 'location', 'icon',
                     'diagram', 'chart', 'graph', 'symbol', 'emblem', 'poster', 'portrait')
 STALE_SECONDS = 30 * 24 * 60 * 60   # keep an old copy around to fall back on
+INCOMPLETE_CACHE_SECONDS = 10 * 60  # a copy without the Wikipedia part is retried after 10 minutes
 
 
 def _ssl_context():
@@ -306,7 +307,9 @@ def get_place_info(dest):
     stale_key = key + ':stale'
     got_anything = info['wikipedia'] or info['photos'] or info['restaurants'] or info['hotels']
     if got_anything:
-        cache.set(key, info, settings.PLACES_CACHE_SECONDS)
+        # Wikipedia sometimes refuses a burst of requests; then keep this copy only briefly and try again soon.
+        complete = info['wikipedia'] is not None or not dest.get('wiki')
+        cache.set(key, info, settings.PLACES_CACHE_SECONDS if complete else INCOMPLETE_CACHE_SECONDS)
         cache.set(stale_key, info, STALE_SECONDS)
         return info
 

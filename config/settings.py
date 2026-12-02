@@ -135,7 +135,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Manila'          # the app's users are in the Philippines (trip dates, signups per day)
 
 USE_I18N = True
 
@@ -161,7 +161,22 @@ LOGOUT_REDIRECT_URL = 'login'
 # ---- live place info (core/places_service.py) -------------------------------------------
 # Foursquare "service key". Leave empty to hide restaurants/hotels (Wikipedia still works).
 FOURSQUARE_API_KEY = os.environ.get('FOURSQUARE_API_KEY', '')
-PLACES_CACHE_SECONDS = 24 * 60 * 60          # refresh each destination at most once a day
+PLACES_CACHE_SECONDS = 7 * 24 * 60 * 60      # refresh each destination at most once a week
+
+# ---- cache -------------------------------------------------------------------------------
+# Kept in files (not in memory) so the website and the console share it: "python manage.py
+# preload_places" fills it from the console and the live site reads it. Also holds the login lockouts.
+# Tests use a private in-memory cache so they never touch the real one.
+import sys as _sys
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': BASE_DIR / '.django_cache',
+        'OPTIONS': {'MAX_ENTRIES': 2000},
+    } if 'test' not in _sys.argv[1:2] else {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+    },
+}
 
 # ---- email (forgot password) -------------------------------------------------------------
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

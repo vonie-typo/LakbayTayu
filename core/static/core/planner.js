@@ -104,7 +104,7 @@ function paintPlanner(){
   const past = TRIPS.filter(t => t.status === 'completed');
   const row = t => `
     <div class="trip-row clickable" onclick="openTrip(${Number(t.id)})">
-      <div class="top-line"><h4>${escapeHtml(t.name)}</h4><span class="trip-badge ${t.status}">${t.status === 'upcoming' ? 'Upcoming' : 'Completed'}</span></div>
+      <div class="top-line"><h4>${escapeHtml(t.name)}</h4><span class="right">${tripCountdown(t) ? `<span class="trip-countdown small">${tripCountdown(t)}</span>` : ''}<span class="trip-badge ${t.status}">${t.status === 'upcoming' ? 'Upcoming' : 'Completed'}</span></span></div>
       <p>${formatDateRange(t.start, t.end)} · ${escapeHtml(t.destination)}</p>
       ${t.budget != null || t.spent ? `<p class="sub">${t.spent ? 'Spent ' + money(t.spent) : ''}${t.spent && t.budget != null ? ' of ' : ''}${t.budget != null ? (t.spent ? '' : 'Budget ') + money(t.budget) : ''}</p>` : ''}
     </div>`;

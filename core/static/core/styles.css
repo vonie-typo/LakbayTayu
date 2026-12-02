@@ -1349,3 +1349,45 @@
 /* restaurants and hotels: distance under the address */
 .place-item .pi-dist{ color:var(--lime-soft); font-weight:600; margin-top:2px; }
 #phoneApp.light-mode .place-item .pi-dist{ color:#2f7d4f; }
+
+/* ---------- trip countdown and in-app reminder ---------- */
+.trip-countdown{
+  display:inline-block; font-size:11px; font-weight:700; color:var(--lime-soft); background:rgba(169,224,108,.12);
+  padding:3px 9px; border-radius:999px; margin-bottom:6px;
+}
+.trip-countdown.soon{ color:#ffb07f; background:rgba(242,121,60,.16); }
+.trip-countdown.small{ margin:0 8px 0 0; font-size:10.5px; }
+.trip-row .right{ display:flex; align-items:center; }
+#home-reminder:empty{ display:none; }
+.trip-reminder{
+  position:relative; display:flex; align-items:center; gap:14px; margin:0 20px 16px; padding:14px 44px 14px 16px;
+  border-radius:16px; background:linear-gradient(120deg, rgba(242,121,60,.22), rgba(242,121,60,.08));
+  border:1px solid rgba(242,121,60,.45); color:#fff;
+}
+.tr-icon{ width:40px; height:40px; border-radius:12px; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:var(--orange); color:#fff; }
+.tr-icon svg{ width:21px; height:21px; }
+.tr-text{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.tr-text b{ font-family:'Poppins',sans-serif; font-size:14px; }
+.tr-text span{ font-size:12.5px; color:#f1e6dc; line-height:1.45; }
+.tr-actions{ display:flex; gap:8px; flex-shrink:0; }
+.tr-btn{ border:0; border-radius:999px; padding:8px 14px; font:700 12px 'Poppins',sans-serif; cursor:pointer; background:var(--orange); color:#fff; }
+.tr-btn.ghost{ background:transparent; border:1px solid rgba(255,255,255,.45); }
+.tr-close{ position:absolute; top:8px; right:10px; width:28px; height:28px; border:0; border-radius:50%; background:transparent; color:#f1e6dc; cursor:pointer; font-size:13px; }
+.tr-close:hover{ background:rgba(255,255,255,.12); }
+@media (max-width:899px){
+  .trip-reminder{ flex-wrap:wrap; }
+  .tr-actions{ width:100%; padding-left:54px; }
+}
+@media (min-width:900px){
+  .trip-reminder{ margin-bottom:24px; padding:18px 52px 18px 20px; }
+  .tr-text b{ font-size:16px; }
+  .tr-text span{ font-size:14px; }
+  .tr-btn{ font-size:13px; padding:10px 18px; }
+  .trip-countdown{ font-size:12px; }
+}
+#phoneApp.light-mode .trip-reminder{ background:#fff4ec; border-color:#f3c3a3; color:#3b2a1f; }
+#phoneApp.light-mode .tr-text span{ color:#5b4a3e; }
+#phoneApp.light-mode .tr-btn.ghost{ color:#b4501c; border-color:#e5a27c; }
+#phoneApp.light-mode .tr-close{ color:#8a6a55; }
+#phoneApp.light-mode .trip-countdown{ color:#2f7d4f; background:#e3f0d8; }
+#phoneApp.light-mode .trip-countdown.soon{ color:#b4501c; background:#fde3d2; }
