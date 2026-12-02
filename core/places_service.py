@@ -29,7 +29,7 @@ from django.core.cache import cache
 log = logging.getLogger(__name__)
 
 TIMEOUT = 6                       # seconds per outgoing request
-USER_AGENT = 'LakbayTayu/1.0 (school project; Django)'
+USER_AGENT = 'LakbayTayu/1.0 (https://vonie.pythonanywhere.com; school project; Django)'   # Wikimedia asks for a contact link
 FSQ_URL = 'https://places-api.foursquare.com/places/search'
 FSQ_VERSION = '2025-06-17'
 NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'

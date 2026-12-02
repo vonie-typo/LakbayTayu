@@ -1269,7 +1269,7 @@ class PreloadPlacesTests(TestCase):
     def setUp(self):
         from .management.commands import preload_places
         cache.clear()
-        for target, name in ((places_service, 'NOMINATIM_GAP'), (preload_places, 'PAUSE')):
+        for target, name in ((places_service, 'NOMINATIM_GAP'), (preload_places, 'PAUSE'), (preload_places, 'RETRY_WAIT')):
             patcher = mock.patch.object(target, name, 0)
             patcher.start()
             self.addCleanup(patcher.stop)

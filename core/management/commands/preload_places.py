@@ -16,8 +16,9 @@ from django.core.management.base import BaseCommand
 from core.catalog import live_destinations
 from core.places_service import get_place_info
 
-PAUSE = 1.0            # seconds between destinations, to stay polite to Wikipedia and OpenStreetMap
-RETRY_ROUNDS = 2
+PAUSE = 3.0            # seconds between destinations; Wikipedia limits shared hosting addresses strictly
+RETRY_ROUNDS = 3
+RETRY_WAIT = 60         # seconds to wait before trying the incomplete ones again
 
 
 def _key(dest):
@@ -55,7 +56,7 @@ class Command(BaseCommand):
             if not incomplete:
                 break
             self.stdout.write(f'Trying {len(incomplete)} again (round {round_no + 1})...')
-            time.sleep(5)
+            time.sleep(RETRY_WAIT)
             for dest in incomplete:
                 self._load(dest)
         incomplete = [d['name'] for d in todo if not _complete(cache.get(_key(d)), d)]
