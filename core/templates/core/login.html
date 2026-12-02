@@ -41,8 +41,17 @@
           <button type="submit" class="btn-primary login-submit" data-busy-text="Logging in…">Log in</button>
         </form>
 
-        {% if admin_blocked %}<div class="auth-footer"><a href="{% url 'admin_login' %}">Go to the admin login &rarr;</a></div>{% endif %}
         <div class="auth-footer login-footer">New to LakbayTayu? <a href="{% url 'signup' %}">Create an account</a></div>
+        {# switch to the admin area; highlighted when an admin account just tried to log in here #}
+        {# not shown on phones and tablets, which cannot open the admin dashboard (see core/device.py) #}
+        {% if not is_mobile_device %}
+        <div class="admin-switch{% if admin_blocked %} highlight{% endif %}">
+          <a class="admin-switch-btn" href="{% url 'admin_login' %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.4-7.5 9.5-4.3-1.1-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>
+            Log in as admin
+          </a>
+        </div>
+        {% endif %}
 {% endblock %}
 
 {% block scripts %}<script src="{% static 'core/fresh-login.js' %}?v=20261202c"></script>{% endblock %}

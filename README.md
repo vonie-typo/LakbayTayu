@@ -20,7 +20,7 @@ A mobile-style travel app for discovering destinations in the Philippines, built
   the 7 days before a trip a reminder banner appears on Home with View trip and Packing list buttons. It can be hidden
   for the day, or turned off with "Trip reminders on Home" in Settings. (No emails or phone notifications.)
 - **Admin dashboard** at `/manage/` (staff accounts only, own login at `/manage/login/`): overview numbers and a signups chart, plus pages to manage **Destinations** and **Travel Tips** (add, edit, delete, **Live** or **Draft**), **Users** (deactivate or delete), **Reports** (with a users CSV download) and **Settings** (your name, email and password)
-- Admin accounts (staff / superuser) are kept separate from app users: they cannot log in to the app, and regular users cannot enter `/manage/`. Make a normal account on the Sign Up page to try the app.
+- Admin accounts (staff / superuser) are kept separate from app users: they cannot log in to the app, and regular users cannot enter `/manage/`. The login page has a **Log in as admin** button (and the admin login a **Log in as a traveler** button). The admin area opens on a computer only: phones and tablets see an "open it on a computer" page instead. Make a normal account on the Sign Up page to try the app.
 - Django admin panel at `/admin/`
 
 ## Requirements

@@ -1410,3 +1410,15 @@
 .b-suggest-item em{ font-style:normal; font-size:11px; color:#f0b45c; }
 #phoneApp.light-mode .b-suggest-item{ background:#fff; border-color:#eae4d2; color:#16241c; }
 #phoneApp.light-mode .b-suggest-title{ color:#2f7d4f; }
+
+/* ---------- traveler login: switch to the admin login ---------- */
+.admin-switch{ margin-top:18px; padding-top:16px; border-top:1px solid var(--card-edge); display:flex; justify-content:center; }
+.admin-switch-btn{
+  display:inline-flex; align-items:center; gap:8px; padding:10px 18px; border-radius:999px; text-decoration:none;
+  font:600 13.5px 'Inter',sans-serif; color:var(--muted); border:1px solid var(--input-edge); background:transparent;
+  transition:background .15s, color .15s, border-color .15s;
+}
+.admin-switch-btn svg{ width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.admin-switch-btn:hover{ color:#fff; border-color:var(--lime-soft); background:rgba(169,224,108,.08); }
+.admin-switch.highlight .admin-switch-btn{ color:#04382f; background:var(--lime-soft); border-color:var(--lime-soft); }
+@media (max-width:899px){ .admin-switch{ margin-top:14px; } }

@@ -367,3 +367,70 @@ tbody tr:hover td{ background:#fdfbf4; }
 .vchart.dense .vchart-col:first-child:hover::after{ transform:translate(0, 0); }
 .vchart.dense .vchart-col:last-child::after{ left:auto; right:0; transform:translate(0, 4px); }
 .vchart.dense .vchart-col:last-child:hover::after{ transform:translate(0, 0); }
+
+/* =====================================================================
+   ADMIN LOGIN (Dec 2026): green panel with what admins do + form card
+   ===================================================================== */
+.admin-auth{ margin:0; min-height:100vh; background:var(--bg); }
+.aa-shell{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); min-height:100vh; }
+.aa-panel{
+  position:relative; overflow:hidden; color:#fff; padding:44px 56px; display:flex; flex-direction:column; justify-content:center;
+  background:radial-gradient(120% 80% at 0% 0%, #0d5a4a 0%, #03392f 55%, #022a22 100%);
+}
+.aa-panel::after{
+  content:''; position:absolute; right:-120px; bottom:-120px; width:360px; height:360px; border-radius:50%;
+  border:2px solid rgba(169,224,108,.18); pointer-events:none;
+}
+.aa-brand{ position:absolute; top:32px; left:56px; display:flex; align-items:center; gap:10px; font:700 18px 'Poppins','Inter',sans-serif; }
+.aa-brand img{ width:36px; height:36px; border-radius:50%; background:#fbf8ef; }
+.aa-brand span{ font-size:12px; font-weight:600; color:#04382f; background:var(--lime); padding:3px 9px; border-radius:999px; }
+.aa-badge{ width:168px; height:168px; margin-bottom:26px; filter:drop-shadow(0 14px 28px rgba(0,0,0,.35)); }
+.aa-panel h2{ font:700 30px/1.2 'Poppins','Inter',sans-serif; letter-spacing:-.02em; max-width:15ch; margin-bottom:22px; }
+.aa-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:14px; max-width:42ch; }
+.aa-list li{ display:flex; align-items:flex-start; gap:12px; font-size:15px; line-height:1.45; color:#d5e6de; }
+.aa-list svg{ width:20px; height:20px; flex-shrink:0; margin-top:1px; fill:none; stroke:var(--lime); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+.aa-form-side{ display:flex; align-items:center; justify-content:center; padding:40px 24px; }
+.aa-card{ width:100%; max-width:420px; }
+.aa-chip{ display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#9a4f10; background:#fbe6cf; padding:4px 10px; border-radius:999px; margin-bottom:14px; }
+.aa-chip::before{ content:''; width:7px; height:7px; border-radius:50%; background:currentColor; }
+.aa-card h1{ font-size:32px; margin-bottom:6px; }
+.aa-card .sub{ margin:0 0 20px; }
+.aa-form{ gap:0; margin-top:0; }
+.aa-form label{ margin:14px 0 7px; font-size:13.5px; }
+.aa-input{ position:relative; }
+.aa-input > svg{ position:absolute; left:14px; top:50%; transform:translateY(-50%); z-index:1; width:19px; height:19px; fill:none; stroke:#7d958c; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+.aa-input:focus-within > svg{ stroke:var(--orange-dark); }
+.aa-form input[type=text]{ width:100%; height:50px; padding:0 14px 0 44px !important; border-radius:12px; font-size:15px; background:#fff; }
+.aa-form .pw-wrap input{ padding-right:46px !important; }
+.aa-form .caps-hint{ display:flex; align-items:center; gap:6px; margin:8px 0 0; font-size:12.5px; font-weight:600; color:#b4501c; }
+.aa-form .caps-hint::before{ content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.aa-form .caps-hint[hidden]{ display:none; }
+.aa-submit{ height:50px; margin-top:22px !important; border-radius:12px; font-size:15px; }
+.aa-switch{ margin-top:26px; padding-top:20px; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.aa-switch span{ color:var(--soft); font-size:14px; }
+.aa-switch-btn{ border-radius:12px; }
+
+@media (max-width:860px){
+  .aa-shell{ grid-template-columns:1fr; }
+  .aa-panel{ padding:84px 22px 26px; }
+  .aa-brand{ left:22px; top:24px; }
+  .aa-badge{ display:none; }
+  .aa-panel h2{ font-size:22px; margin-bottom:14px; max-width:none; }
+  .aa-list{ gap:10px; }
+  .aa-list li{ font-size:13.5px; }
+  .aa-panel::after{ display:none; }
+  .aa-form-side{ padding:28px 20px 40px; align-items:flex-start; }
+  .aa-card h1{ font-size:26px; }
+}
+
+/* phones and tablets: "open the admin dashboard on a computer" */
+.desktop-only{ min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:90px 22px 40px; position:relative;
+  background:radial-gradient(120% 70% at 0% 0%, #0d5a4a 0%, #03392f 55%, #022a22 100%); color:#fff; }
+.desktop-only .aa-brand{ left:22px; top:24px; }
+.do-card{ width:100%; max-width:400px; background:var(--card); color:var(--ink); border-radius:20px; padding:28px 24px; text-align:center; box-shadow:0 24px 48px -24px rgba(0,0,0,.5); }
+.do-icon{ width:56px; height:56px; border-radius:16px; margin:0 auto 16px; display:flex; align-items:center; justify-content:center; background:var(--green-soft); color:var(--green); }
+.do-icon svg{ width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.do-card h1{ font-size:22px; line-height:1.25; margin-bottom:10px; }
+.do-card p{ margin:0 0 22px; color:var(--soft); font-size:14.5px; line-height:1.55; }
+.do-card .btn{ height:48px; display:flex; align-items:center; justify-content:center; border-radius:12px; }

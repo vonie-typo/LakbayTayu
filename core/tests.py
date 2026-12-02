@@ -1284,3 +1284,46 @@ class PreloadPlacesTests(TestCase):
             self.assertEqual(m.call_count, first)
         self.assertIsNotNone(cache.get('place-info-v3:boracay'))
         self.assertIsNone(cache.get('place-info-v3:cebu'))
+
+
+class LoginSwitchTests(TestCase):
+    """The traveler and admin login pages link to each other."""
+
+    def test_traveler_login_has_admin_button_and_admin_login_links_back(self):
+        traveler = self.client.get(reverse('login')).content.decode()
+        self.assertIn(f'class="admin-switch-btn" href="{reverse("admin_login")}"', traveler)
+        admin = self.client.get(reverse('admin_login')).content.decode()
+        self.assertIn(f'href="{reverse("login")}">Log in as a traveler', admin)
+        self.assertNotIn('vonieadmin', admin)                     # no real admin name shown on the public page
+
+
+IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'
+ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36'
+DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36'
+
+
+class DesktopOnlyAdminTests(TestCase):
+    """Phones and tablets cannot open /manage/ or /admin/ (core/device.py)."""
+
+    def test_phones_see_the_use_a_computer_page(self):
+        for ua in (IPHONE, ANDROID):
+            for url in (reverse('admin_login'), reverse('admin_dashboard'), '/admin/'):
+                response = self.client.get(url, HTTP_USER_AGENT=ua)
+                self.assertEqual(response.status_code, 403, (ua[:30], url))
+                self.assertContains(response, 'Open the admin dashboard on a computer', status_code=403)
+
+    def test_phones_cannot_post_to_the_admin_login(self):
+        User.objects.create_user('boss', 'boss@example.com', PASSWORD, is_staff=True)
+        response = self.client.post(reverse('admin_login'), {'username': 'boss', 'password': PASSWORD}, HTTP_USER_AGENT=IPHONE)
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_computers_still_open_the_admin_login(self):
+        self.assertEqual(self.client.get(reverse('admin_login'), HTTP_USER_AGENT=DESKTOP).status_code, 200)
+
+    def test_admin_button_is_hidden_on_phones_only(self):
+        phone = self.client.get(reverse('login'), HTTP_USER_AGENT=IPHONE).content.decode()
+        desktop = self.client.get(reverse('login'), HTTP_USER_AGENT=DESKTOP).content.decode()
+        self.assertNotIn('admin-switch-btn', phone)
+        self.assertIn('admin-switch-btn', desktop)
+        self.assertNotIn('not shown on phones', desktop)               # template comments stay hidden

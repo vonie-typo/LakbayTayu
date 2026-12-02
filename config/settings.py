@@ -78,6 +78,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'core.device.DesktopOnlyAdminMiddleware',     # phones and tablets cannot open /manage/ or /admin/
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -92,6 +93,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.device.device',             # is_mobile_device in templates
             ],
         },
     },
