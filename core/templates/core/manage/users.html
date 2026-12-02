@@ -29,7 +29,7 @@
       <tbody>
         {% for u in users %}
         <tr>
-          <td><strong>{{ u.first_name|default:"—" }}</strong></td>
+          <td><span class="name-cell"><span class="avatar{% if u.is_staff or u.is_superuser %} admin{% endif %}" aria-hidden="true">{{ u.first_name|default:u.username|first|upper }}</span><strong>{{ u.first_name|default:"—" }}</strong></span></td>
           <td class="soft">{{ u.email|default:u.username }}</td>
           <td class="soft">{{ u.date_joined|date:"M j, Y" }}</td>
           <td>{{ u.trip_count }}</td>

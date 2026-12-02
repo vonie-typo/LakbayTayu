@@ -196,3 +196,174 @@ tbody tr:hover td{ background:#fcf9ee; }
 
 /* Login password boxes: plain text boxes drawn as dots (see core/login.html) */
 .pw-mask:not(.pw-shown){ -webkit-text-security:disc; }
+
+/* show / hide password button (admin login and settings) */
+.pw-wrap{ position:relative; display:block; width:100%; }
+.pw-wrap input{ width:100%; padding-right:46px !important; }
+.pw-toggle{ position:absolute; right:8px; top:50%; transform:translateY(-50%); width:32px; height:32px; display:flex; align-items:center; justify-content:center;
+  border:none; background:none; color:var(--soft); cursor:pointer; border-radius:8px; }
+.pw-toggle:hover{ color:var(--ink); background:rgba(4,56,47,.06); }
+.pw-toggle svg{ width:19px; height:19px; }
+.field input.pw-mask{ width:100%; padding:10px 12px; border:1px solid #d9d2b8; border-radius:10px; font:inherit; background:#fffdf7; color:var(--ink); }
+.login-form input.pw-mask{ padding:11px 13px; border:1px solid #d9d2b8; border-radius:10px; font:inherit; color:var(--ink); background:#fffdf7; }
+.btn:disabled{ opacity:.75; cursor:progress; }
+
+/* =====================================================================
+   ADMIN REDESIGN (Dec 2026): same green, cream and orange; Poppins
+   headings, stat cards with icons, a real chart, people list, thumbnails.
+   ===================================================================== */
+:root{
+  --bg:#f8f3e3; --card:#fff; --card-edge:#ece3c7; --line:#efe8d3;
+  --green:#0b4a3d; --green-soft:#e7f1eb; --lime:#a9e06c;
+  --bar:#eaa877; --bar-now:#d9652a;
+  --radius:16px;
+}
+body{ background:var(--bg); font-size:14.5px; }
+h1, h2, .side-brand, .stat strong, .form-title{ font-family:'Poppins','Inter',system-ui,sans-serif; }
+h1{ font-size:28px; font-weight:700; letter-spacing:-.02em; }
+.page-head h1{ font-size:28px; }
+h2{ font-size:16px; font-weight:600; letter-spacing:-.005em; }
+.eyebrow{ font-size:13px; font-weight:600; color:var(--soft); margin-bottom:4px; }
+.sub{ font-size:14px; }
+.main{ max-width:1240px; padding:34px 40px 64px; }
+
+/* sidebar */
+.side{ background:linear-gradient(180deg, #03392f 0%, #022c24 100%); padding:26px 16px 20px; }
+.side-brand{ font-size:22px; padding:0 8px 30px; }
+.side-nav{ gap:4px; }
+.side-nav a, .side-nav-link{ padding:11px 14px; border-radius:12px; color:#d5e6de; font-weight:500; transition:background .15s, color .15s; }
+.side-nav a:hover, .side-nav-link:hover{ color:#fff; }
+.side-nav a.active, .side-nav-link.active{ background:rgba(169,224,108,.14); color:#fff; box-shadow:inset 3px 0 0 var(--lime); }
+.side-nav a.active svg, .side-nav-link.active svg{ color:var(--lime); }
+
+/* cards */
+.panel, .stat{ border-radius:var(--radius); border:1px solid var(--card-edge); box-shadow:0 1px 2px rgba(4,56,47,.04); }
+.panel{ padding:20px 22px; margin-bottom:20px; }
+.panel-head{ margin-bottom:14px; align-items:flex-start; }
+.panel-sub{ margin:3px 0 0; color:var(--soft); font-size:13px; }
+.btn{ border-radius:12px; padding:10px 16px; }
+.btn.primary{ background:var(--green); border-color:var(--green); }
+.btn.primary:hover{ background:#0d5a4a; }
+.link{ color:#c4621c; font-weight:600; }
+
+/* dashboard header */
+.dash-head{ align-items:flex-end; margin-bottom:6px; }
+.head-actions{ display:flex; gap:10px; flex-wrap:wrap; }
+
+/* stat cards */
+.stats.stats-4{ grid-template-columns:repeat(4, minmax(0,1fr)); gap:16px; margin:22px 0 20px; }
+a.stat{ text-decoration:none; color:inherit; transition:transform .15s, box-shadow .15s; }
+a.stat:hover{ transform:translateY(-2px); box-shadow:0 12px 24px -18px rgba(4,56,47,.45); }
+.stat{ padding:18px 20px; gap:4px; position:relative; }
+.stat-icon{ width:40px; height:40px; border-radius:12px; background:var(--green-soft); color:var(--green); display:flex; align-items:center; justify-content:center; margin-bottom:10px; }
+.stat-icon svg{ width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.stat .stat-label{ font-size:13px; font-weight:600; color:var(--soft); }
+.stat strong{ font-size:32px; font-weight:700; line-height:1.1; letter-spacing:-.02em; }
+.stat em{ font-size:12.5px; }
+.stat-feature{ background:var(--green); border-color:var(--green); color:#fff; }
+.stat-feature .stat-icon{ background:rgba(169,224,108,.16); color:var(--lime); }
+.stat-feature .stat-label, .stat-feature em{ color:#bfd8cc; }
+
+/* dashboard grids */
+.dash-grid{ display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); gap:20px; }
+.dash-grid.even{ grid-template-columns:1fr 1fr; }
+.dash-grid > .panel{ margin-bottom:20px; }
+
+/* vertical bar chart with a recessive grid and hover tooltips */
+.vchart{ position:relative; height:250px; padding:8px 0 0 30px; }
+.vchart-grid{ position:absolute; left:0; right:0; top:8px; bottom:28px; display:flex; flex-direction:column; justify-content:space-between; pointer-events:none; }
+.vchart-line{ position:relative; border-top:1px dashed #e8e1cb; height:0; }
+.vchart-line:last-child{ border-top:1px solid #d9d0b4; }
+.vchart-line span{ position:absolute; left:0; top:-9px; font-size:11.5px; color:var(--soft); background:var(--card); padding-right:6px; }
+.vchart-bars{ position:relative; display:flex; gap:10px; height:100%; }
+.vchart-col{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; outline:none; position:relative; }
+.vchart-area{ flex:1; width:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; min-height:0; }
+.vchart-bar{ width:min(62%, 46px); background:var(--bar); border-radius:4px 4px 0 0; transition:filter .15s; }
+.vchart-bar.now{ background:var(--bar-now); }
+.vchart-n{ font-size:12px; font-weight:600; color:var(--ink); margin-bottom:5px; }
+.vchart-l{ height:28px; display:flex; align-items:center; font-size:12px; color:var(--soft); white-space:nowrap; }
+.vchart-col:hover .vchart-bar, .vchart-col:focus-visible .vchart-bar{ filter:brightness(.92); }
+.vchart-col::after{
+  content:attr(data-tip); position:absolute; bottom:calc(100% - 18px); left:50%; transform:translate(-50%, 4px);
+  background:#04382f; color:#fff; font-size:12px; font-weight:500; padding:6px 10px; border-radius:8px; white-space:nowrap;
+  opacity:0; pointer-events:none; transition:opacity .12s, transform .12s; z-index:5;
+}
+.vchart-col:hover::after, .vchart-col:focus-visible::after{ opacity:1; transform:translate(-50%, 0); }
+.vchart-col:focus-visible{ box-shadow:0 0 0 2px var(--orange); border-radius:8px; }
+
+/* newest travelers */
+.people{ list-style:none; margin:0; padding:0; }
+.people li{ display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+.people li:first-child{ border-top:0; padding-top:2px; }
+.people .who{ flex:1; min-width:0; display:flex; flex-direction:column; }
+.people .who strong{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.people .who .muted{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.people .when{ font-size:12px; color:var(--soft); white-space:nowrap; }
+.avatar{
+  width:36px; height:36px; border-radius:50%; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;
+  background:linear-gradient(140deg, #c9ee9e, #5fa46a); color:#04382f; font:700 14px 'Poppins','Inter',sans-serif;
+}
+.avatar.admin{ background:linear-gradient(140deg, #ffd59e, #e8955f); }
+
+/* content summary */
+.content-sum{ list-style:none; margin:0; padding:0; }
+.content-sum li a{ display:flex; align-items:center; gap:8px; padding:13px 4px; border-top:1px solid var(--line); text-decoration:none; }
+.content-sum li:first-child a{ border-top:0; padding-top:4px; }
+.content-sum li a span:first-child{ flex:1; font-weight:600; }
+.content-sum li a:hover span:first-child{ color:#c4621c; }
+.content-sum .pill{ cursor:pointer; }
+
+/* horizontal bars */
+.hbar{ margin-top:12px; }
+.hbar:first-of-type{ margin-top:2px; }
+.hbar-name{ width:130px; font-size:13.5px; }
+.hbar-track{ height:10px; background:#f3eedd; }
+.hbar-fill{ background:var(--bar-now); border-radius:4px; }
+.hbar-fill.alt{ background:var(--green); }
+.hbar-n{ font-weight:600; color:var(--ink); }
+
+/* tables */
+th{ font-size:12.5px; color:var(--soft); font-weight:600; padding:10px 12px; background:#fcfaf3; }
+thead th:first-child{ border-top-left-radius:10px; }
+thead th:last-child{ border-top-right-radius:10px; }
+td{ padding:12px; }
+tbody tr:hover td{ background:#fdfbf4; }
+.name-cell{ display:flex; align-items:center; gap:12px; }
+.name-cell strong{ font-weight:600; }
+.thumb{ width:44px; height:44px; border-radius:10px; object-fit:cover; flex-shrink:0; display:block; background:#e7efe9; }
+.thumb.ph{ background:linear-gradient(140deg, #d8eadf, #b7d3c2); }
+.pill{ display:inline-flex; align-items:center; gap:6px; padding:4px 11px; }
+.pill.live::before, .pill.draft::before{ content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.icon-btn{ width:32px; height:32px; border-radius:8px; align-items:center; justify-content:center; }
+.icon-btn:hover{ background:#f5efdc; }
+.icon-btn svg{ margin:0; }
+
+/* reports: the same bar colours */
+.bar{ background:var(--bar); border-radius:4px 4px 0 0; }
+.bar.top{ background:var(--bar-now); }
+
+/* filters */
+.filters input, .filters select{ border-radius:12px; padding:10px 14px; }
+
+@media (max-width:1100px){
+  .stats.stats-4{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .dash-grid, .dash-grid.even{ grid-template-columns:1fr; }
+}
+@media (max-width:860px){
+  .main{ padding:22px 16px 48px; }
+  h1, .page-head h1{ font-size:24px; }
+  .vchart-bars{ gap:4px; }
+  .vchart-l{ font-size:10.5px; }
+  .head-actions{ width:100%; }
+}
+@media (prefers-reduced-motion:reduce){
+  a.stat, .vchart-col::after{ transition:none; }
+}
+.stat-feature strong{ color:#fff; }
+.vchart.dense .vchart-bars{ gap:3px; }
+.vchart.dense .vchart-bar{ width:100%; border-radius:3px 3px 0 0; }
+.vchart.dense .vchart-l{ font-size:11px; overflow:visible; }
+.vchart.dense .vchart-col:first-child::after{ left:0; transform:translate(0, 4px); }
+.vchart.dense .vchart-col:first-child:hover::after{ transform:translate(0, 0); }
+.vchart.dense .vchart-col:last-child::after{ left:auto; right:0; transform:translate(0, 4px); }
+.vchart.dense .vchart-col:last-child:hover::after{ transform:translate(0, 0); }

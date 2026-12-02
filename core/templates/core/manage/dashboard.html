@@ -1,31 +1,110 @@
 {% extends 'core/manage/base.html' %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<p class="eyebrow">Overview</p>
-<h1 id="greet" data-name="{{ request.user.first_name|default:request.user.username }}">Hello, {{ request.user.first_name|default:request.user.username }}</h1>
-
-<section class="stats">
-  <div class="stat"><span>Total Users</span><strong>{{ total_users }}</strong></div>
-  <div class="stat"><span>Destinations</span><strong>{{ dest_total }}</strong><em>{{ dest_live }} live &middot; {{ dest_draft }} draft</em></div>
-  <div class="stat"><span>New signups</span><strong>{{ new_signups }}</strong><em>last 7 days</em></div>
-  <div class="stat"><span>Tips posted</span><strong>{{ tips_live }}</strong><em>{{ tips_draft }} draft</em></div>
-  <div class="stat"><span>Packing items</span><strong>{{ pack_live }}</strong><em>{{ pack_draft }} draft</em></div>
-</section>
-
-<section class="panel">
-  <h2>Signups this week</h2>
-  <div class="chart">
-    {% for b in bars %}
-    <div class="bar-col" title="{{ b.date|date:'M j' }}: {{ b.count }} signup{{ b.count|pluralize }}">
-      <div class="bar-area">
-        <span class="bar-n">{{ b.count }}</span>
-        <div class="bar{% if b.top %} top{% endif %}" style="height:{{ b.height }}%"></div>
-      </div>
-      <span class="bar-l">{{ b.label }}</span>
-    </div>
-    {% endfor %}
+<div class="page-head dash-head">
+  <div>
+    <h1 id="greet" data-name="{{ request.user.first_name|default:request.user.username }}">Hello, {{ request.user.first_name|default:request.user.username }}</h1>
+    <p class="sub">Here is how LakbayTayu is doing today, {% now "l, F j" %}.</p>
   </div>
+  <div class="head-actions">
+    <a class="btn" href="{% url 'tip_add' %}">+ Add tip</a>
+    <a class="btn primary" href="{% url 'dest_add' %}">+ Add destination</a>
+  </div>
+</div>
+
+<section class="stats stats-4">
+  <a class="stat stat-feature" href="{% url 'user_list' %}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3.2 2.7-5 5.5-5s5 1.8 5.5 5"/><circle cx="17" cy="9" r="2.3"/><path d="M16.5 14c2.4.1 3.8 1.5 4.2 4"/></svg></span>
+    <span class="stat-label">Travelers</span>
+    <strong>{{ total_users }}</strong>
+    <em>{% if new_signups %}+{{ new_signups }} in the last 7 days{% else %}No new signups this week{% endif %}</em>
+  </a>
+  <a class="stat" href="{% url 'admin_reports' %}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+    <span class="stat-label">Trips planned</span>
+    <strong>{{ trips_total }}</strong>
+    <em>{{ trips_upcoming }} upcoming</em>
+  </a>
+  <a class="stat" href="{% url 'dest_list' %}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
+    <span class="stat-label">Destinations</span>
+    <strong>{{ dest_total }}</strong>
+    <em>{{ dest_live }} live, {{ dest_draft }} draft</em>
+  </a>
+  <a class="stat" href="{% url 'admin_reports' %}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg></span>
+    <span class="stat-label">Saved places</span>
+    <strong>{{ saved_total }}</strong>
+    <em>hearts across all travelers</em>
+  </a>
 </section>
+
+<div class="dash-grid">
+  <section class="panel chart-panel">
+    <div class="panel-head">
+      <div>
+        <h2>Signups per week</h2>
+        <p class="panel-sub">{{ weeks_total }} new traveler{{ weeks_total|pluralize }} in the last 8 weeks</p>
+      </div>
+      <a class="link" href="{% url 'admin_reports' %}">Daily view in Reports</a>
+    </div>
+    <div class="vchart" role="img" aria-label="Signups per week for the last 8 weeks: {% for b in bars %}{{ b.label }} {{ b.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+      <div class="vchart-grid" aria-hidden="true">
+        {% for g in grid %}<div class="vchart-line"><span>{{ g }}</span></div>{% endfor %}
+      </div>
+      <div class="vchart-bars">
+        {% for b in bars %}
+        <div class="vchart-col" tabindex="0" data-tip="{{ b.tip }}">
+          <div class="vchart-area">
+            {% if b.count %}<span class="vchart-n">{{ b.count }}</span>{% endif %}
+            <div class="vchart-bar{% if forloop.last %} now{% endif %}" style="height:{{ b.height }}%"></div>
+          </div>
+          <span class="vchart-l">{{ b.label }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Newest travelers</h2>
+      <a class="link" href="{% url 'user_list' %}">All users</a>
+    </div>
+    <ul class="people">
+      {% for u in recent_users %}
+      <li>
+        <span class="avatar" aria-hidden="true">{{ u.first_name|default:u.username|first|upper }}</span>
+        <span class="who"><strong>{{ u.first_name|default:"(no name)" }}</strong><span class="muted">{{ u.email|default:u.username }}</span></span>
+        <span class="when" title="{{ u.date_joined|date:'M j, Y, g:i A' }}">{{ u.date_joined|timesince }} ago</span>
+      </li>
+      {% empty %}
+      <li class="empty-small soft">No travelers yet.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<div class="dash-grid even">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Most saved destinations</h2>
+      <a class="link" href="{% url 'admin_reports' %}">Reports</a>
+    </div>
+    {% for r in top_saved %}
+    <div class="hbar"><span class="hbar-name">{{ r.name }}</span><div class="hbar-track"><div class="hbar-fill" style="width:{{ r.pct }}%"></div></div><span class="hbar-n">{{ r.n }}</span></div>
+    {% empty %}<p class="soft empty-small">Nothing saved yet.</p>{% endfor %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Content in the app</h2></div>
+    <ul class="content-sum">
+      <li><a href="{% url 'dest_list' %}"><span>Destinations</span><span class="pill live">{{ dest_live }} live</span>{% if dest_draft %}<span class="pill draft">{{ dest_draft }} draft</span>{% endif %}</a></li>
+      <li><a href="{% url 'tip_list' %}"><span>Travel tips</span><span class="pill live">{{ tips_live }} live</span>{% if tips_draft %}<span class="pill draft">{{ tips_draft }} draft</span>{% endif %}</a></li>
+      <li><a href="{% url 'pack_list' %}"><span>Packing list items</span><span class="pill live">{{ pack_live }} live</span>{% if pack_draft %}<span class="pill draft">{{ pack_draft }} draft</span>{% endif %}</a></li>
+    </ul>
+  </section>
+</div>
 
 <section class="panel">
   <div class="panel-head">
@@ -38,7 +117,7 @@
       <tbody>
         {% for d in destinations %}
         <tr>
-          <td><strong>{{ d.name }}</strong></td>
+          <td><span class="name-cell">{% if d.thumb %}<img class="thumb" src="{{ d.thumb }}" alt="" loading="lazy">{% else %}<span class="thumb ph" aria-hidden="true"></span>{% endif %}<strong>{{ d.name }}</strong></span></td>
           <td class="soft">{{ d.place }}</td>
           <td>
             <form method="post" action="{% url 'dest_toggle' d.pk %}" class="inline">
@@ -48,8 +127,8 @@
           </td>
           <td class="right">
             <span class="icons">
-              <a class="icon-btn" href="{% url 'dest_edit' d.pk %}" title="Edit"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 7l3 3"/></svg></a>
-              <a class="icon-btn" href="{% url 'dest_delete' d.pk %}" title="Delete"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></a>
+              <a class="icon-btn" href="{% url 'dest_edit' d.pk %}" title="Edit" aria-label="Edit {{ d.name }}"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 7l3 3"/></svg></a>
+              <a class="icon-btn" href="{% url 'dest_delete' d.pk %}" title="Delete" aria-label="Delete {{ d.name }}"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></a>
             </span>
           </td>
         </tr>
@@ -83,8 +162,8 @@
           </td>
           <td class="right">
             <span class="icons">
-              <a class="icon-btn" href="{% url 'tip_edit' t.pk %}" title="Edit"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 7l3 3"/></svg></a>
-              <a class="icon-btn" href="{% url 'tip_delete' t.pk %}" title="Delete"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></a>
+              <a class="icon-btn" href="{% url 'tip_edit' t.pk %}" title="Edit" aria-label="Edit tip {{ t.tag }}"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 7l3 3"/></svg></a>
+              <a class="icon-btn" href="{% url 'tip_delete' t.pk %}" title="Delete" aria-label="Delete tip {{ t.tag }}"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg></a>
             </span>
           </td>
         </tr>

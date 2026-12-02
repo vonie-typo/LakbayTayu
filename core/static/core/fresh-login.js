@@ -2,18 +2,8 @@
 // Browsers (especially Chrome) may drop a saved username/password into the form when the page loads
 // or when you come back with the Back button. Fields marked data-fresh are cleared shortly after the
 // page is shown, unless the person has already started typing in them.
+// (The dots, Caps Lock warning and busy button live in password-toggle.js, which every page loads.)
 (function () {
-  // Password boxes marked pw-mask are text boxes shown as dots, so Chrome does not offer saved logins.
-  // A browser that cannot draw the dots gets a normal password box instead.
-  var dotsWork = window.CSS && CSS.supports && CSS.supports('-webkit-text-security', 'disc');
-  document.querySelectorAll('input.pw-mask').forEach(function (f) {
-    if (!dotsWork) { f.type = 'password'; f.classList.remove('pw-mask'); return; }
-    // while hidden, copying or cutting must not hand out the password as plain text
-    ['copy', 'cut'].forEach(function (ev) {
-      f.addEventListener(ev, function (e) { if (!f.classList.contains('pw-shown')) e.preventDefault(); });
-    });
-  });
-
   var fields = document.querySelectorAll('[data-fresh]');
   if (!fields.length) return;
 

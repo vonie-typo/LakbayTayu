@@ -8,18 +8,31 @@
 {% block extra_head %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261202c">
+<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261202e">
 {% endblock %}
 
 {% block content %}
 <div class="stage">
   <div class="phone">
     <div class="notch"></div>
-    <div class="screen active">
-      <!-- desktop only: image panel beside the form -->
+    <div class="screen active {% block screen_class %}{% endblock %}">
+      <!-- a destination photo beside the form (desktop); on the login page it is also a banner on phones -->
       <div class="auth-art" aria-hidden="true">
-        <img src="{% static 'core/Images/logo-full.svg' %}" alt="">
+        <img id="auth-photo" src="{% static 'core/Images/places/elnido-1.jpg' %}" alt="">
+        <img class="auth-art-logo" src="{% static 'core/Images/logo-full.svg' %}" alt="">
+        <div class="auth-art-caption"><span class="auth-art-place">El Nido</span><span class="auth-art-region">Palawan</span></div>
       </div>
+      <script>
+        // a different destination on each visit (El Nido stays if scripts are off)
+        (function () {
+          var base = "{% static 'core/Images/places/' %}";
+          var spots = [['elnido-1', 'El Nido', 'Palawan'], ['coron-1', 'Coron', 'Palawan'], ['batanes-1', 'Batanes', 'Cagayan Valley']];
+          var s = spots[Math.floor(Math.random() * spots.length)];
+          document.getElementById('auth-photo').src = base + s[0] + '.jpg';
+          document.querySelector('.auth-art-place').textContent = s[1];
+          document.querySelector('.auth-art-region').textContent = s[2];
+        })();
+      </script>
       <div class="auth-bg">
         {% block auth_content %}{% endblock %}
       </div>

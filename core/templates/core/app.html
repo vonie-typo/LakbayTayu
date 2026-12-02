@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261202c">
+<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261202e">
 {% endblock %}
 
 {% block content %}
@@ -28,12 +28,22 @@
       </div>
       <div class="navlinks" id="navlinks-home"></div>
       <div class="scroll">
-        <div class="hero-img"><img src="{% static 'core/Images/logo-full.svg' %}" alt="LakbayTayu - Your Journey Together"></div>
-        <div class="home-title">Discover your next<br>destination</div>
-        <div class="home-btn-row">
-          <button class="explore-btn" onclick="showScreen('places')">Explore Now</button>
-          <button class="plan-btn" onclick="openPlanner()">Plan a Trip</button>
-        </div>
+        {# photo hero: the #1 destination, with the app badge and the two main actions #}
+        {% with feat=popular.0 %}
+        <section class="home-hero"{% if feat.img %} style="--hero-img:url('{{ feat.img }}')"{% endif %}>
+          <div class="home-hero-text">
+            <p class="home-hello">Mabuhay, {{ user.first_name|default:"traveler" }}!</p>
+            <h1 class="home-title">Discover your next destination</h1>
+            <p class="home-lead">Beaches, mountains and old towns across the Philippines, with a planner for the whole trip.</p>
+            <div class="home-btn-row">
+              <button class="explore-btn" onclick="showScreen('places')">Explore Now</button>
+              <button class="plan-btn" onclick="openPlanner()">Plan a Trip</button>
+            </div>
+          </div>
+          <img class="home-hero-logo" src="{% static 'core/Images/logo-full.svg' %}" alt="LakbayTayu - Your Journey Together">
+          {% if feat %}<button class="home-hero-place" onclick="openDetail('{{ feat.key }}')">Featured: {{ feat.name }}, {{ feat.place }}</button>{% endif %}
+        </section>
+        {% endwith %}
         <div class="section-title">Top 5 in the Philippines</div>
         <div class="dest-row top-row">
           {% for d in popular %}
@@ -47,8 +57,16 @@
           {% endfor %}
         </div>
 
-        <div class="section-title">Your next trip</div>
-        <div id="home-upcoming-trip"></div>
+        <div class="home-split">
+          <div class="home-split-main">
+            <div class="section-title">Your next trip</div>
+            <div id="home-upcoming-trip"></div>
+          </div>
+          <div class="home-split-side">
+            <div class="section-title">Tip of the day</div>
+            <div class="tip-card" id="home-tip-card"></div>
+          </div>
+        </div>
 
         <div class="section-title">Quick actions</div>
         <div class="quick-actions">
@@ -70,8 +88,6 @@
           </div>
         </div>
 
-        <div class="section-title">Tip of the day</div>
-        <div class="tip-card" id="home-tip-card"></div>
       </div>
       <div class="bottomnav" id="bottomnav-home"></div>
     </div>
@@ -331,9 +347,9 @@
         </div>
         <div class="settings-section">
           <h4>Change password</h4>
-          <div class="field" style="padding:0 20px;"><label>CURRENT PASSWORD</label><input type="password" id="cp-current" autocomplete="current-password"></div>
-          <div class="field" style="padding:12px 20px 0;"><label>NEW PASSWORD</label><input type="password" id="cp-new" autocomplete="new-password"></div>
-          <div class="field" style="padding:12px 20px 0;"><label>CONFIRM NEW PASSWORD</label><input type="password" id="cp-confirm" autocomplete="new-password"></div>
+          <div class="field" style="padding:0 20px;"><label>CURRENT PASSWORD</label><input type="text" id="cp-current" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div class="field" style="padding:12px 20px 0;"><label>NEW PASSWORD</label><input type="text" id="cp-new" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div class="field" style="padding:12px 20px 0;"><label>CONFIRM NEW PASSWORD</label><input type="text" id="cp-confirm" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
           <div class="auth-error settings-msg" id="cp-error"></div>
           <div class="settings-msg success" id="cp-success"></div>
           <button class="btn-primary" style="margin:12px 20px 0; width:calc(100% - 40px);" onclick="handleChangePassword()">Update password</button>

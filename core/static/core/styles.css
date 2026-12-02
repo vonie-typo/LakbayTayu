@@ -1154,3 +1154,194 @@
 
 /* Login password boxes: plain text boxes drawn as dots (see core/login.html) */
 .pw-mask:not(.pw-shown){ -webkit-text-security:disc; }
+
+/* =====================================================================
+   SIGN-IN PAGES: destination photo panel (login, sign up, password reset)
+   and the redesigned login form (.auth-login)
+   ===================================================================== */
+.auth-art img{ object-fit:cover; padding:0; }
+.auth-art::after{
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(0deg, rgba(6,28,22,.78) 0%, rgba(6,28,22,.25) 34%, rgba(6,28,22,0) 60%);
+}
+.auth-art-caption{
+  position:absolute; left:48px; bottom:44px; z-index:1; display:flex; flex-direction:column; gap:2px; color:#fff;
+}
+.auth-art-place{ font-family:'Poppins',sans-serif; font-weight:700; font-size:30px; letter-spacing:-.01em; line-height:1.15; }
+.auth-art-region{ font-size:14.5px; color:rgba(255,255,255,.82); }
+
+/* login form */
+.auth-login .auth-bg{ background:linear-gradient(180deg, var(--teal-dark) 0%, var(--teal-mid) 100%); overflow-y:auto; }
+.login-brand{
+  display:flex; align-items:center; gap:10px;
+  font-family:'Poppins',sans-serif; font-weight:700; font-size:17px; color:var(--lime);
+}
+.login-brand .logo-dot{ width:40px; height:40px; margin:0; flex-shrink:0; box-shadow:0 0 0 3px rgba(169,224,108,.14); }
+.login-title{
+  font-family:'Poppins',sans-serif; font-weight:700; font-size:30px; line-height:1.15; letter-spacing:-.015em;
+  color:#f5f3ea; margin:30px 0 8px;
+}
+.login-sub{ color:var(--muted); font-size:14px; line-height:1.55; max-width:42ch; text-wrap:pretty; }
+.auth-bg .login-form{ margin-top:28px !important; }
+.login-form .field{ margin-bottom:18px; }
+.login-form .field label{ margin-bottom:8px; color:#dbe9df; font-size:13px; }
+.label-row{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.label-row a{ color:#ffa36f; font-size:13px; font-weight:600; text-decoration:none; margin-bottom:8px; }
+.label-row a:hover{ text-decoration:underline; text-underline-offset:3px; }
+
+.input-icon{ position:relative; }
+.input-icon .field-icon{
+  position:absolute; left:16px; top:50%; transform:translateY(-50%); z-index:1; pointer-events:none;
+  width:19px; height:19px; fill:none; stroke:#86a598; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+  transition:stroke .15s;
+}
+.input-icon:focus-within .field-icon{ stroke:var(--lime-soft); }
+.login-form .field input{
+  height:52px; border-radius:14px; padding:0 18px 0 46px; font-size:15px; color:#fff;
+}
+.login-form .pw-wrap input{ padding-right:52px !important; }
+.login-form .field input::placeholder{ color:#7f9a8f; }
+
+.caps-hint{
+  display:flex; align-items:center; gap:6px; margin-top:8px; font-size:12.5px; font-weight:600; color:#ffb07f;
+}
+.caps-hint::before{ content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.caps-hint[hidden]{ display:none; }
+
+.login-form .auth-error, .login-form .auth-success{ border-radius:12px; font-size:13px; padding:11px 14px; margin:0 0 14px; }
+.login-submit{
+  height:52px; padding:0; border-radius:14px; margin-top:8px; font-weight:600; font-size:15.5px; letter-spacing:.01em;
+}
+.login-submit:disabled{ cursor:progress; filter:saturate(.75) brightness(.95); }
+.login-submit[aria-busy="true"]::after{
+  content:''; display:inline-block; width:14px; height:14px; margin-left:10px; vertical-align:-2px;
+  border:2px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%; animation:loginSpin .8s linear infinite;
+}
+@keyframes loginSpin{ to{ transform:rotate(360deg); } }
+
+.login-footer{ color:var(--muted); font-size:14px; margin-top:28px; padding-top:0; }
+.login-footer a{ color:#ffa36f; }
+.auth-login .auth-footer{ color:var(--muted); }
+
+/* phones: the photo becomes a banner above the form */
+@media (max-width:899px){
+  .auth-login.screen{ overflow-y:auto; }
+  .auth-login .auth-art{ display:block; position:relative; flex:0 0 200px; overflow:hidden; }
+  .auth-login .auth-art #auth-photo{ width:100%; height:100%; display:block; }
+  .auth-login .login-brand{ display:none; }
+  .auth-art-caption{ left:24px; bottom:18px; }
+  .auth-art-place{ font-size:22px; }
+  .auth-art-region{ font-size:13px; }
+  .auth-login .auth-bg{ flex:1 0 auto; padding:26px 24px 32px; overflow:visible; }
+  .login-title{ font-size:27px; margin-top:22px; }
+  .login-footer{ margin-top:auto; padding-top:28px; }
+}
+
+/* desktop: wider photo, calmer form column */
+@media (min-width:900px){
+  .phone:not(#phoneApp) .screen.active{ grid-template-columns:1.15fr 1fr; }
+  .login-title{ font-size:36px; }
+  .login-sub{ font-size:15px; }
+}
+
+@media (prefers-reduced-motion:reduce){
+  .login-submit[aria-busy="true"]::after{ animation:none; }
+}
+
+/* ---------- sign-in pages: app logo on the photo, sign up form ---------- */
+.auth-art .auth-art-logo{
+  position:absolute; z-index:1; left:50%; top:44%; transform:translate(-50%,-50%);
+  width:min(52%, 340px); height:auto !important; aspect-ratio:1; padding:0 !important; object-fit:contain !important;
+  filter:drop-shadow(0 18px 36px rgba(4,30,24,.45));
+}
+.login-back{
+  display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; margin-bottom:18px;
+  border-radius:12px; border:1px solid var(--card-edge); color:var(--lime-soft); text-decoration:none; font-size:18px;
+}
+.login-back:hover{ background:var(--card-hover); }
+.field-pair{ display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+.field-pair .field{ margin-bottom:8px; }
+.field-help{ font-size:12.5px; color:var(--muted); margin:0 0 14px; }
+.login-form .caps-hint{ margin:-6px 0 14px; }
+@media (max-width:899px){
+  .auth-art .auth-art-logo{ left:auto; right:18px; top:50%; transform:translateY(-50%); width:136px; }
+  .field-pair{ grid-template-columns:1fr; }
+  .field-pair .field{ margin-bottom:18px; }
+  .login-back{ position:absolute; top:16px; left:16px; z-index:3; margin:0; background:rgba(6,28,22,.55); backdrop-filter:blur(4px); border-color:rgba(255,255,255,.2); color:#fff; }
+}
+
+/* =====================================================================
+   HOME DASHBOARD (Dec 2026 redesign)
+   Photo hero of the #1 destination with the app badge, Top 5 cards,
+   next trip beside the tip of the day, quick actions as cards.
+   ===================================================================== */
+.home-hero{
+  --hero-img:url('Images/places/elnido-1.jpg');
+  position:relative; overflow:hidden; margin:4px 20px 26px; border-radius:22px; min-height:300px;
+  display:flex; align-items:flex-end; padding:22px 20px;
+  background:
+    linear-gradient(180deg, rgba(6,28,22,.15) 0%, rgba(6,28,22,.55) 55%, rgba(6,28,22,.9) 100%),
+    var(--hero-img) center / cover no-repeat, var(--card-dark);
+  border:1px solid rgba(255,255,255,.08);
+}
+.home-hero-text{ position:relative; z-index:1; max-width:560px; }
+.home-hello{ color:var(--lime-soft); font-weight:600; font-size:13px; margin-bottom:6px; }
+.home-hero .home-title{
+  color:#fff; font-family:'Poppins',sans-serif; font-weight:700; font-size:26px; line-height:1.12; letter-spacing:-.02em;
+  padding:0; margin:0 0 8px; text-wrap:balance;
+}
+.home-lead{ color:rgba(255,255,255,.85); font-size:13px; line-height:1.5; margin-bottom:16px; max-width:46ch; }
+.home-hero .home-btn-row{ padding:0; margin:0; }
+.home-hero .plan-btn{ background:rgba(255,255,255,.14); color:#fff; box-shadow:none; border:1px solid rgba(255,255,255,.35); backdrop-filter:blur(6px); }
+.home-hero .plan-btn:hover{ background:rgba(255,255,255,.24); filter:none; }
+.home-hero-logo{ display:none; }
+.home-hero-place{
+  position:absolute; top:14px; right:14px; z-index:1; border:0; cursor:pointer;
+  background:rgba(6,28,22,.55); color:#fff; font:600 11.5px 'Inter',sans-serif; padding:7px 12px; border-radius:999px;
+  backdrop-filter:blur(6px);
+}
+.home-hero-place:hover{ background:rgba(6,28,22,.75); }
+
+/* Top 5: name under each photo reads as a caption */
+.dest-card span{ color:#dfeae3; }
+
+/* next trip + tip of the day */
+.home-split{ display:grid; grid-template-columns:1fr; }
+.home-split .tip-card{ position:relative; padding-left:48px; }
+.home-split .tip-card::before{
+  content:''; position:absolute; left:16px; top:16px; width:20px; height:20px;
+  background:var(--lime-soft);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.upcoming-trip-card{ border-left:3px solid var(--orange); }
+.upcoming-trip-empty{ border-style:dashed; border-color:rgba(188,211,201,.25); }
+
+/* quick actions: bigger targets with a tinted icon tile */
+.quick-action svg{ width:38px; height:38px; padding:9px; border-radius:12px; background:rgba(169,224,108,.12); }
+
+@media (min-width:900px){
+  .home-hero{ min-height:380px; margin:0 20px 38px; padding:44px 48px; border-radius:28px; align-items:center; }
+  .home-hero .home-title{ font-size:48px; margin-bottom:14px; }
+  .home-hello{ font-size:15px; margin-bottom:10px; }
+  .home-lead{ font-size:16px; margin-bottom:26px; }
+  .home-hero-logo{
+    display:block; position:absolute; right:48px; top:50%; transform:translateY(-50%); z-index:1;
+    width:clamp(180px, 22vw, 250px); height:auto; filter:drop-shadow(0 16px 30px rgba(4,30,24,.5));
+  }
+  .home-hero-place{ top:auto; bottom:22px; right:24px; font-size:13px; padding:8px 14px; }
+  .home-split{ grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:0 4px; align-items:start; }
+  .home-split .tip-card{ margin-bottom:38px; padding:20px 24px 20px 58px; }
+  .home-split .tip-card::before{ left:22px; top:22px; width:22px; height:22px; }
+  .quick-action svg{ width:52px; height:52px; padding:13px; border-radius:16px; }
+}
+@media (min-width:900px) and (max-width:1180px){
+  .home-hero-logo{ display:none; }
+}
+
+/* light mode keeps the photo hero; cards follow the light palette */
+#phoneApp.light-mode .dest-card span{ color:#4d5a4a; }
+#phoneApp.light-mode .quick-action svg{ background:#eef6e6; color:#2f7d4f; }
+#phoneApp.light-mode .home-split .tip-card::before{ background:#2f7d4f; }
+#phoneApp.light-mode .upcoming-trip-empty{ border-color:#d8d2ba; }
+#phoneApp.light-mode .home-hero .home-title{ color:#fff; }

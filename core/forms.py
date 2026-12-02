@@ -9,6 +9,30 @@ MAX_CHIPS = 6
 MAX_CHIP_LENGTH = 60
 
 
+class MaskedPasswordInput(forms.TextInput):
+    """A text box drawn as dots (class pw-mask) instead of type="password".
+
+    Chrome ignores autocomplete="off" on password boxes and offers every login saved for the address;
+    without a password box it offers none. Like PasswordInput, it never sends the typed value back.
+    """
+
+    def __init__(self, attrs=None):
+        base = {'class': 'pw-mask', 'autocomplete': 'off', 'autocapitalize': 'off',
+                'autocorrect': 'off', 'spellcheck': 'false'}
+        super().__init__({**base, **(attrs or {})})
+
+    def format_value(self, value):
+        return None
+
+
+def mask_password_fields(form):
+    """Swap every password box in a form (e.g. Django's PasswordChangeForm) for MaskedPasswordInput."""
+    for field in form.fields.values():
+        if isinstance(field.widget, forms.PasswordInput):
+            field.widget = MaskedPasswordInput({k: v for k, v in field.widget.attrs.items() if k != 'autocomplete'})
+    return form
+
+
 class DestinationForm(forms.ModelForm):
     chips_text = forms.CharField(
         label='Highlights', required=False,

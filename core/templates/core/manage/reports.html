@@ -18,14 +18,24 @@
 </section>
 
 <section class="panel">
-  <h2>Signups, last 30 days</h2>
-  <div class="chart dense">
-    {% for b in bars %}
-    <div class="bar-col" title="{{ b.date|date:'M j' }}: {{ b.count }} signup{{ b.count|pluralize }}">
-      <div class="bar-area"><span class="bar-n">{{ b.count }}</span><div class="bar{% if b.top %} top{% endif %}" style="height:{{ b.height }}%"></div></div>
-      <span class="bar-l">{{ b.label }}</span>
+  <div class="panel-head">
+    <div>
+      <h2>Signups, last 30 days</h2>
+      <p class="panel-sub">{{ month_new }} new traveler{{ month_new|pluralize }}; point at a bar for the date</p>
     </div>
-    {% endfor %}
+  </div>
+  <div class="vchart dense" role="img" aria-label="Signups per day for the last 30 days, {{ month_new }} in total">
+    <div class="vchart-grid" aria-hidden="true">
+      {% for g in grid %}<div class="vchart-line"><span>{{ g }}</span></div>{% endfor %}
+    </div>
+    <div class="vchart-bars">
+      {% for b in bars %}
+      <div class="vchart-col" tabindex="0" data-tip="{{ b.tip }}">
+        <div class="vchart-area"><div class="vchart-bar{% if forloop.last %} now{% endif %}" style="height:{{ b.height }}%"></div></div>
+        <span class="vchart-l">{% if b.show %}{{ b.date|date:"M j" }}{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
   </div>
 </section>
 

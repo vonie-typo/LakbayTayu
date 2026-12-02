@@ -133,6 +133,10 @@ Venv/
 - Trips and saved destinations are stored in the database per user. The packing checklist and
   display preferences (dark mode, etc.) are remembered in the browser (localStorage).
 - Run the tests with `python manage.py test`.
+- **Demo data for the admin charts:** `python manage.py seed_demo_users` adds 8 demo travelers (with a few trips and
+  saved places) so the dashboard and Reports charts have something to show. They use `@example.com` emails and have no
+  usable password, so nobody can log in as them. Run it again before a demo to move their sign-up dates back to "recent",
+  and `python manage.py seed_demo_users --remove` deletes them.
 - **Live place info:** each destination page shows a Wikipedia summary (no key needed) plus top rated
   restaurants and hotels from Foursquare. For the Foursquare part, copy `.env.example` to `.env` and paste
   your service key after `FOURSQUARE_API_KEY=`, then restart the server. Without a key, only the

@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin login · LakbayTayu</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'core/Images/logo.svg' %}">
-  <link rel="stylesheet" href="{% static 'core/manage.css' %}?v=20261202b">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'core/manage.css' %}?v=20261202e">
 </head>
 <body class="login-page">
   <div class="login-card">
@@ -23,10 +25,11 @@
       <label for="id_password">Password</label>
       {# shown as dots, but not type="password", so Chrome does not offer saved logins here (see core/login.html) #}
       <input type="text" id="id_password" name="password" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required data-fresh>
-      <button class="btn primary wide" type="submit">Log in</button>
+      <button class="btn primary wide" type="submit" data-busy-text="Logging in…">Log in</button>
     </form>
     <p class="login-foot"><a href="{% url 'login' %}">&larr; Back to the app</a></p>
   </div>
-  <script src="{% static 'core/fresh-login.js' %}?v=20261202"></script>
+  <script src="{% static 'core/fresh-login.js' %}?v=20261202c"></script>
+  <script src="{% static 'core/password-toggle.js' %}?v=20261202b"></script>
 </body>
 </html>

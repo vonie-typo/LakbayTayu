@@ -19,8 +19,9 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from . import login_limits
-from .forms import DestinationForm, PackingForm, ProfileForm, TipForm
+from .forms import DestinationForm, PackingForm, ProfileForm, TipForm, mask_password_fields
 from .models import Destination, PackingItem, SavedDestination, TravelTip, Trip
+from .photos import place_images
 
 
 def _safe_next(request, default=None):
@@ -110,15 +111,66 @@ def _signup_chart(days=7):
     return bars, sum(counts.values())
 
 
+def _nice_top(n):
+    """A round number at or above n for the top of a chart axis (at least 4)."""
+    if n <= 4:
+        return 4
+    step = 2 if n <= 10 else 5 if n <= 50 else 10
+    return -(-n // step) * step
+
+
+def _weekly_signups(weeks=8):
+    """Signups per week for the last `weeks` weeks, oldest first (staff accounts are not counted).
+
+    Each bar has a label (week start), a tooltip text, the count and its height in % of the axis top.
+    """
+    today = timezone.localdate()
+    first = today - timedelta(days=weeks * 7 - 1)
+    counts = [0] * weeks
+    joined = User.objects.filter(is_staff=False, date_joined__date__gte=first - timedelta(days=1))
+    for when in joined.values_list('date_joined', flat=True):
+        day = timezone.localtime(when).date()
+        if day >= first:
+            counts[min(weeks - 1, (day - first).days // 7)] += 1
+    top = _nice_top(max(counts))
+    bars = []
+    for i, n in enumerate(counts):
+        start = first + timedelta(days=i * 7)
+        end = min(start + timedelta(days=6), today)
+        label = 'This week' if i == weeks - 1 else f'{start:%b} {start.day}'
+        bars.append({'label': label, 'count': n, 'height': round(n / top * 100),
+                     'tip': f"{start:%b} {start.day} to {end:%b} {end.day}: {n} signup{'s' if n != 1 else ''}"})
+    return bars, [top, top // 2, 0]
+
+
+def _thumb(dest):
+    """First local photo URL of a destination model, or '' when it has none."""
+    photos = place_images(dest.to_dict())
+    return photos[0] if photos else ''
+
+
 @staff_required
 def dashboard(request):
-    bars, week_total = _signup_chart()
+    today = timezone.localdate()
+    bars, grid = _weekly_signups()
+    week_new = User.objects.filter(is_staff=False, date_joined__date__gte=today - timedelta(days=6)).count()
     total = Destination.objects.count()
     live = Destination.objects.filter(status='live').count()
+    destinations = list(Destination.objects.all()[:5])
+    for d in destinations:
+        d.thumb = _thumb(d)
+    names = dict(Destination.objects.values_list('key', 'name'))
+    saved_rows = list(SavedDestination.objects.values('key').annotate(n=Count('id')).order_by('-n', 'key')[:5])
+    trips_total = Trip.objects.count()
     return render(request, 'core/manage/dashboard.html', {
         'total_users': User.objects.filter(is_staff=False).count(),
-        'new_signups': week_total,
-        'bars': bars,
+        'new_signups': week_new,
+        'bars': bars, 'grid': grid, 'weeks_total': sum(b['count'] for b in bars),
+        'recent_users': User.objects.filter(is_staff=False).order_by('-date_joined')[:6],
+        'trips_total': trips_total,
+        'trips_upcoming': Trip.objects.filter(end_date__gte=today).count(),
+        'saved_total': SavedDestination.objects.count(),
+        'top_saved': _top_destinations(saved_rows, names, 'key'),
         'dest_total': total, 'dest_live': live, 'dest_draft': total - live,
         'tips_live': TravelTip.objects.filter(status='live').count(),
         'tips_draft': TravelTip.objects.filter(status='draft').count(),
@@ -126,7 +178,7 @@ def dashboard(request):
         'tips_more': max(0, TravelTip.objects.count() - 5),
         'pack_live': PackingItem.objects.filter(status='live').count(),
         'pack_draft': PackingItem.objects.filter(status='draft').count(),
-        'destinations': Destination.objects.all()[:5],
+        'destinations': destinations,
         'more': max(0, total - 5),
         'here': request.get_full_path(),
     })
@@ -145,8 +197,11 @@ def destination_list(request):
         qs = qs.filter(status=status)
     total = Destination.objects.count()
     live = Destination.objects.filter(status='live').count()
+    destinations = list(qs)
+    for d in destinations:
+        d.thumb = _thumb(d)
     return render(request, 'core/manage/destinations.html', {
-        'destinations': qs, 'q': q, 'status': status,
+        'destinations': destinations, 'q': q, 'status': status,
         'total': total, 'live': live, 'draft': total - live,
         'here': request.get_full_path(),
     })
@@ -400,6 +455,11 @@ def _top_destinations(rows, names, key_field):
 def reports(request):
     today = timezone.localdate()
     bars, month_new = _signup_chart(30)
+    top = _nice_top(max(b['count'] for b in bars))
+    for i, b in enumerate(bars):        # same scaled chart as the dashboard: axis top, tooltip, every 5th date
+        b['height'] = round(b['count'] / top * 100)
+        b['tip'] = f"{b['date']:%b} {b['date'].day}: {b['count']} signup{'s' if b['count'] != 1 else ''}"
+        b['show'] = i % 5 == 0 or i == len(bars) - 1
     names = dict(Destination.objects.values_list('key', 'name'))
     saved_rows = list(SavedDestination.objects.values('key').annotate(n=Count('id')).order_by('-n', 'key')[:5])
     planned_rows = list(Trip.objects.exclude(destination_key='').values('destination_key')
@@ -408,7 +468,7 @@ def reports(request):
     trips_upcoming = Trip.objects.filter(end_date__gte=today).count()
     return render(request, 'core/manage/reports.html', {
         'total_users': User.objects.filter(is_staff=False).count(),
-        'month_new': month_new, 'bars': bars,
+        'month_new': month_new, 'bars': bars, 'grid': [top, top // 2, 0],
         'trips_total': trips_total, 'trips_upcoming': trips_upcoming,
         'trips_completed': trips_total - trips_upcoming,
         'saved_total': SavedDestination.objects.count(),
@@ -442,10 +502,10 @@ def reports_users_csv(request):
 @staff_required
 def admin_settings(request):
     profile_form = ProfileForm(instance=request.user, prefix='profile')
-    password_form = PasswordChangeForm(request.user, prefix='pw')
+    password_form = mask_password_fields(PasswordChangeForm(request.user, prefix='pw'))
     if request.method == 'POST':
         if request.POST.get('which') == 'password':
-            password_form = PasswordChangeForm(request.user, request.POST, prefix='pw')
+            password_form = mask_password_fields(PasswordChangeForm(request.user, request.POST, prefix='pw'))
             if password_form.is_valid():
                 user = password_form.save()
                 update_session_auth_hash(request, user)       # keeps you logged in

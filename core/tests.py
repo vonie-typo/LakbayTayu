@@ -642,10 +642,13 @@ class AdminLoginAndDashboardTests(TestCase):
         self.assertEqual(response.context['dest_total'], 24)
         self.assertEqual(response.context['dest_draft'], 1)
         self.assertEqual(response.context['tips_live'], 6)
-        self.assertEqual(len(response.context['bars']), 7)
+        self.assertEqual(len(response.context['bars']), 8)                # signups per week, last 8 weeks
         self.assertEqual(sum(b['count'] for b in response.context['bars']), 1)
+        self.assertEqual(response.context['bars'][-1]['count'], 1)       # joined this week
+        self.assertEqual(response.context['grid'], [4, 2, 0])
         self.assertEqual(len(response.context['destinations']), 5)
-        self.assertContains(response, 'Signups this week')
+        self.assertEqual(len(response.context['recent_users']), 1)
+        self.assertContains(response, 'Signups per week')
 
 
 # ---------------------------------------------------------------- admin: users, tips, reports, settings
@@ -1095,11 +1098,11 @@ class LoginLimitTests(TestCase):
 class AutofillHintTests(TestCase):
     """Browsers must not drop a saved login into the sign-up or new-password boxes."""
 
-    def test_signup_asks_for_a_new_password(self):
+    def test_signup_has_no_password_box_for_chrome_to_fill(self):
         page = self.client.get(reverse('signup')).content.decode()
-        self.assertEqual(page.count('autocomplete="new-password"'), 2)
-        self.assertNotIn('autocomplete="current-password"', page)
-        self.assertIn('name="email" value="" autocomplete="email"', page)
+        self.assertNotIn('type="password"', page)                 # Chrome offers saved logins on those
+        self.assertEqual(page.count('class="pw-mask"'), 2)        # password + confirm, drawn as dots
+        self.assertIn('name="email" value="" autocomplete="off"', page)
 
     def test_login_pages_open_empty(self):
         for name in ('login', 'admin_login'):
@@ -1122,10 +1125,44 @@ class AutofillHintTests(TestCase):
         self.assertIn('value="boss"', page)
         self.assertEqual(page.count('data-fresh'), 1)                      # only the password is cleared
 
-    def test_change_password_in_settings_uses_new_password_boxes(self):
+    def test_change_password_in_settings_uses_masked_boxes(self):
         user = User.objects.create_user('ana@example.com', 'ana@example.com', PASSWORD)
         self.client.force_login(user)
         page = self.client.get(reverse('home')).content.decode()
-        self.assertIn('id="cp-current" autocomplete="current-password"', page)
-        self.assertIn('id="cp-new" autocomplete="new-password"', page)
-        self.assertIn('id="cp-confirm" autocomplete="new-password"', page)
+        for box in ('cp-current', 'cp-new', 'cp-confirm'):
+            self.assertIn(f'id="{box}" class="pw-mask"', page)
+        self.assertNotIn('type="password"', page)
+
+    def test_admin_settings_password_boxes_are_masked(self):
+        admin = User.objects.create_user('boss', 'boss@example.com', PASSWORD, is_staff=True)
+        self.client.force_login(admin)
+        page = self.client.get(reverse('admin_settings')).content.decode()
+        self.assertNotIn('type="password"', page)
+        self.assertEqual(page.count('class="pw-mask"'), 3)        # old, new, confirm
+        response = self.client.post(reverse('admin_settings'), {
+            'which': 'password', 'pw-old_password': 'wrong-one', 'pw-new_password1': 'x', 'pw-new_password2': 'x'})
+        self.assertNotIn('wrong-one', response.content.decode())   # typed passwords are never sent back
+
+
+from django.core.management import call_command              # noqa: E402
+
+
+class SeedDemoUsersTests(TestCase):
+    """python manage.py seed_demo_users adds a few demo travelers for the charts, and --remove deletes them."""
+
+    def test_adds_refreshes_and_removes_demo_travelers(self):
+        call_command('seed_demo_users', stdout=io.StringIO())
+        demo = User.objects.filter(username__endswith='@example.com')
+        self.assertEqual(demo.count(), 8)
+        self.assertFalse(any(u.has_usable_password() for u in demo))     # nobody can log in as them
+        self.assertFalse(demo.filter(is_staff=True).exists())
+        self.assertTrue(Trip.objects.filter(user__in=demo).exists())
+        self.assertTrue(SavedDestination.objects.filter(user__in=demo).exists())
+
+        trips = Trip.objects.count()
+        call_command('seed_demo_users', stdout=io.StringIO())             # running again adds nothing new
+        self.assertEqual(demo.count(), 8)
+        self.assertEqual(Trip.objects.count(), trips)
+
+        call_command('seed_demo_users', '--remove', stdout=io.StringIO())
+        self.assertFalse(User.objects.filter(username__endswith='@example.com').exists())

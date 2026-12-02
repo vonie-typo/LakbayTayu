@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Admin{% endblock %} · LakbayTayu</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'core/Images/logo.svg' %}">
-  <link rel="stylesheet" href="{% static 'core/manage.css' %}?v=20261202b">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'core/manage.css' %}?v=20261202e">
 </head>
 <body>
 <div class="shell">
@@ -36,5 +38,6 @@
     {% block content %}{% endblock %}
   </main>
 </div>
+<script src="{% static 'core/password-toggle.js' %}?v=20261202b"></script>
 </body>
 </html>
