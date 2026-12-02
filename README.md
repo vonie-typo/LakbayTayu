@@ -12,7 +12,8 @@ A mobile-style travel app for discovering destinations in the Philippines, built
   - **Traveler profile & preferences**: home city, usual group size, budget limit, pace (relaxed / balanced / packed), dietary restrictions, interests, and past trips
   - **Itinerary builder**: day-by-day, hour-by-hour activities with start/end times, a place, and notes
   - **Map & route**: origin, destination and stops on a map, with segment distances, driving time, and Driving / Transit directions links
-  - **Bookings hub**: flights, hotels, car rentals and tours with confirmation numbers, check-in/out times, cost, and booking links
+  - **Bookings hub**: flights, hotels, car rentals and tours with confirmation numbers, check-in/out times, cost, and booking links.
+    A new hotel booking suggests the hotels near the trip's destination; tapping one fills in its name and address
   - **Budget & expenses**: estimated vs actual, category breakdown, budget limit, and group splitting with a "settle up" summary
 - Trip history and a packing checklist
 - **Trip reminders in the app:** every upcoming trip shows a countdown ("Starts in 3 days", "Day 2 of 5"), and during

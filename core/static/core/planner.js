@@ -594,6 +594,7 @@ function drawBookingForm(){
       <h4>${b ? 'Edit booking' : 'New booking'}</h4>
       <div class="field"><label>TYPE</label><select id="b-kind">${CFG.booking_kinds.map(k => `<option value="${k.key}">${escapeHtml(k.label)}</option>`).join('')}</select></div>
       <div class="field"><label>TITLE</label><input type="text" id="b-title" maxlength="120" placeholder="e.g. Cebu Pacific 5J 391 or Hotel name"></div>
+      <div id="b-suggest" class="b-suggest" aria-live="polite"></div>
       <div class="field"><label>PROVIDER (OPTIONAL)</label><input type="text" id="b-provider" maxlength="80"></div>
       <div class="field"><label>CONFIRMATION NUMBER</label><input type="text" id="b-conf" maxlength="60"></div>
       <div class="two-col">
@@ -625,6 +626,51 @@ function drawBookingForm(){
   setVal('b-cost', b ? b.cost : '');
   setVal('b-url', b ? b.url : '');
   setVal('b-notes', b ? b.notes : '');
+  document.getElementById('b-kind').addEventListener('change', drawHotelSuggestions);
+  drawHotelSuggestions();
+}
+
+// Hotel bookings suggest the hotels near the trip's destination (the same list as the destination page:
+// Foursquare or OpenStreetMap, cached on the server). Tapping one fills in the title and, if empty, the notes.
+const NEARBY_CACHE = {};
+
+async function drawHotelSuggestions(){
+  const box = document.getElementById('b-suggest');
+  if(!box) return;
+  const key = TRIP && TRIP.trip.destination_key;
+  if(getVal('b-kind') !== 'hotel' || !key){ box.innerHTML = ''; return; }
+  if(!NEARBY_CACHE[key]){
+    box.innerHTML = '<p class="b-suggest-note">Looking for hotels near ' + escapeHtml(TRIP.trip.destination) + '…</p>';
+    try{
+      const data = await apiFetch(PLACE_INFO_URL.replace('/x/', '/' + encodeURIComponent(key) + '/'), 'GET');
+      NEARBY_CACHE[key] = { hotels: data.hotels || [], rated: data.places_source === 'foursquare' };
+    }catch(e){
+      box.innerHTML = '';
+      return;
+    }
+  }
+  if(getVal('b-kind') !== 'hotel' || !document.getElementById('b-suggest')) return;   // the form changed meanwhile
+  const { hotels, rated } = NEARBY_CACHE[key];
+  if(!hotels.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <p class="b-suggest-title">${rated ? 'Top rated hotels' : 'Hotels'} near ${escapeHtml(TRIP.trip.destination)} <span>Tap one to fill in the title</span></p>
+    <div class="b-suggest-list">${hotels.map((h, i) => {
+      const meta = [h.category, typeof h.distance === 'number' ? (h.distance < 1000 ? Math.round(h.distance / 10) * 10 + ' m' : (h.distance / 1000).toFixed(1) + ' km') : '']
+        .filter(Boolean).join(' · ');
+      const stars = h.rating != null ? `★ ${Number(h.rating).toFixed(1)}` : (h.stars ? '★'.repeat(Math.min(5, h.stars)) : '');
+      return `<button type="button" class="b-suggest-item${getVal('b-title') === h.name ? ' picked' : ''}" onclick="pickHotelSuggestion(${i})">
+        <b>${escapeHtml(h.name)}</b><span>${escapeHtml(meta)}</span>${stars ? `<em>${stars}</em>` : ''}</button>`;
+    }).join('')}</div>`;
+}
+
+function pickHotelSuggestion(i){
+  const key = TRIP && TRIP.trip.destination_key;
+  const h = key && NEARBY_CACHE[key] && NEARBY_CACHE[key].hotels[i];
+  if(!h) return;
+  setVal('b-title', h.name);
+  if(!getVal('b-notes') && h.address) setVal('b-notes', h.address);
+  document.querySelectorAll('.b-suggest-item').forEach((el, n) => el.classList.toggle('picked', n === i));
+  document.getElementById('b-conf').focus();
 }
 
 async function saveBooking(){
