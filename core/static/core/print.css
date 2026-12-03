@@ -43,7 +43,7 @@ b{ font-weight:600; }
 .pr-day-date span{ color:var(--muted); font-size:13px; }
 .pr-wx{ display:flex; flex-wrap:wrap; gap:4px 14px; margin:0 0 6px; font-size:13px; color:var(--muted); }
 .pr-wx-main{ color:var(--ink); font-weight:500; }
-.pr-warn{ margin:0 0 6px; padding:5px 10px; border-left:3px solid; font-size:13px; font-weight:500; }
+.pr-warn{ margin:0 0 6px; padding:5px 10px; border-radius:6px; font-size:13px; font-weight:500; }
 .pr-warn-rain{ border-color:var(--rain); color:var(--rain); background:#eef5fb; }
 .pr-warn-storm{ border-color:var(--storm); color:var(--storm); background:#fcefed; }
 .pr-events{ list-style:none; margin:0; padding:0; }

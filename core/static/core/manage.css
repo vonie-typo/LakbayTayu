@@ -177,7 +177,7 @@ tbody tr:hover td{ background:#fcf9ee; }
 .bar.top{ background:var(--orange); }
 
 /* sidebar: clearer active item */
-.side-nav a.active, .side-nav-link.active{ background:rgba(255,255,255,.16); box-shadow:inset 3px 0 0 #a9e06c; }
+.side-nav a.active, .side-nav-link.active{ background:rgba(255,255,255,.16); }
 
 /* forms */
 .field input[type=text],.field input[type=number],.field input[type=email],.field input[type=password],.field select,.field textarea,
@@ -233,7 +233,7 @@ h2{ font-size:16px; font-weight:600; letter-spacing:-.005em; }
 .side-nav{ gap:4px; }
 .side-nav a, .side-nav-link{ padding:11px 14px; border-radius:12px; color:#d5e6de; font-weight:500; transition:background .15s, color .15s; }
 .side-nav a:hover, .side-nav-link:hover{ color:#fff; }
-.side-nav a.active, .side-nav-link.active{ background:rgba(169,224,108,.14); color:#fff; box-shadow:inset 3px 0 0 var(--lime); }
+.side-nav a.active, .side-nav-link.active{ background:rgba(169,224,108,.14); color:#fff; }
 .side-nav a.active svg, .side-nav-link.active svg{ color:var(--lime); }
 
 /* cards */

@@ -863,11 +863,7 @@
 .seg-total{ color:var(--lime-soft); font-size:12px; font-weight:700; margin:8px 2px 0; }
 
 /* bookings */
-.book-card{ background:var(--card-dark); border-radius:14px; padding:14px; margin-bottom:12px; border-left:4px solid var(--lime-soft); }
-.book-card.flight{ border-left-color:#4fa3e8; }
-.book-card.hotel{ border-left-color:#d9a15f; }
-.book-card.car{ border-left-color:#c58be8; }
-.book-card.tour{ border-left-color:var(--lime-soft); }
+.book-card{ background:var(--card-dark); border-radius:14px; padding:14px; margin-bottom:12px; }
 .book-top{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
 .kind-tag{ font-size:10px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--lime-soft); }
 .book-card h4{ color:#fff; font-size:13.5px; margin-bottom:4px; }
@@ -1350,7 +1346,6 @@
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z'/%3E%3C/svg%3E") center/contain no-repeat;
           mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z'/%3E%3C/svg%3E") center/contain no-repeat;
 }
-.upcoming-trip-card{ border-left:3px solid var(--orange); }
 .upcoming-trip-empty{ border-style:dashed; border-color:rgba(188,211,201,.25); }
 
 /* quick actions: bigger targets with a tinted icon tile */
@@ -1549,7 +1544,7 @@
   width:58px; height:32px; text-align:center; border-radius:10px; border:1px solid var(--card-edge);
   background:var(--card-dark); color:#fff; font:700 14px 'Inter',sans-serif;
 }
-.rent-price{ background:var(--card-dark); border-radius:14px; padding:12px 14px; margin-bottom:14px; border-left:4px solid #c58be8; }
+.rent-price{ background:var(--card-dark); border-radius:14px; padding:12px 14px; margin-bottom:14px; }
 .rent-price div{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
 .rent-total{ color:#fff; font:700 20px 'Poppins',sans-serif; font-variant-numeric:tabular-nums; }
 .rent-for{ color:var(--lime-soft); font-size:12px; font-weight:600; }
@@ -1602,7 +1597,6 @@
 .day-chip.active .dc-wx.alert{ color:#a3261b; }
 
 .wx-card{ display:flex; align-items:center; gap:12px; background:var(--card-dark); border-radius:14px; padding:10px 14px; margin-bottom:8px; }
-.wx-card.has-alert{ box-shadow:inset 3px 0 0 #f0b45c; }
 .wx-icon{ font-size:26px; line-height:1; }
 .wx-main{ display:flex; flex-direction:column; gap:2px; min-width:0; }
 .wx-main b{ color:#fff; font-size:13px; }

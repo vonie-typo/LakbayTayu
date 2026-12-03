@@ -1903,3 +1903,13 @@ class NearbyPlacesMapLinkTests(TestCase):
         self.assertIn('target="_blank" rel="noopener"', body)
         self.assertIn('https://www.google.com/maps/search/?api=1&query=', body)
         self.assertIn('encodeURIComponent(query)', body)
+
+
+class NoSideStripeTests(TestCase):
+    def test_no_colored_side_stripes_on_cards(self):
+        import re
+        for name in ('styles.css', 'manage.css', 'print.css'):
+            css = (Path(__file__).parent / 'static' / 'core' / name).read_text(encoding='utf8')
+            self.assertNotRegex(css, r'border-left\s*:', name)
+            self.assertNotRegex(css, r'border-left-color', name)
+            self.assertNotRegex(css, r'inset\s+[1-9]\d*px\s+0\s+0', name)
