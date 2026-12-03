@@ -163,6 +163,8 @@ class Destination(models.Model):
     lng = models.FloatField()
     about = models.TextField(blank=True)
     chips = models.JSONField(default=list, blank=True)             # list of "things to do" highlights
+    # popular tourist spots: [{'name', 'kind', 'note', 'lat', 'lng'}], see core/spots.py
+    spots = models.JSONField(default=list, blank=True)
     tips = models.TextField(blank=True)
     home_label = models.CharField(max_length=80, blank=True)       # label under the Home card (blank = "Name | Category")
     image = models.CharField(max_length=120, blank=True)           # file in core/static/core/Images/ (blank = none yet)
@@ -192,6 +194,7 @@ class Destination(models.Model):
             'image': self.image, 'extra_images': list(self.extra_images or []),
             'popular_rank': self.popular_rank,
             'about': self.about, 'chips': list(self.chips or []), 'tips': self.tips,
+            'spots': list(self.spots or []),
         }
 
 

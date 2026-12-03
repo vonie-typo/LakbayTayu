@@ -202,12 +202,12 @@ if EMAIL_SENDS_REAL_MAIL:
             },
         },
     }
-    DEFAULT_FROM_EMAIL = f'LakbayTayu <{GMAIL_ADDRESS}>'
+    DEFAULT_FROM_EMAIL = f'LakbayTayu PH <{GMAIL_ADDRESS}>'
 else:
     MAILERS = {
         'default': {
             'BACKEND': 'django.core.mail.backends.console.EmailBackend',
         },
     }
-    DEFAULT_FROM_EMAIL = 'LakbayTayu <no-reply@lakbaytayu.local>'
+    DEFAULT_FROM_EMAIL = 'LakbayTayu PH <no-reply@lakbaytayu.local>'
 

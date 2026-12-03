@@ -5,7 +5,7 @@
 {% block screen_class %}auth-login{% endblock %}
 
 {% block auth_content %}
-        <div class="login-brand"><span class="logo-dot" aria-hidden="true"></span>LakbayTayu</div>
+        <div class="login-brand"><span class="logo-dot" aria-hidden="true"></span>LakbayTayu PH</div>
         <h1 class="login-title">Welcome back</h1>
         <p class="login-sub">Log in to plan your next trip around the Philippines.</p>
 
@@ -41,7 +41,7 @@
           <button type="submit" class="btn-primary login-submit" data-busy-text="Logging in…">Log in</button>
         </form>
 
-        <div class="auth-footer login-footer">New to LakbayTayu? <a href="{% url 'signup' %}">Create an account</a></div>
+        <div class="auth-footer login-footer">New to LakbayTayu PH? <a href="{% url 'signup' %}">Create an account</a></div>
         {# switch to the admin area; highlighted when an admin account just tried to log in here #}
         {# not shown on phones and tablets, which cannot open the admin dashboard (see core/device.py) #}
         {% if not is_mobile_device %}

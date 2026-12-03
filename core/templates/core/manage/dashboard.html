@@ -4,7 +4,7 @@
 <div class="page-head dash-head">
   <div>
     <h1 id="greet" data-name="{{ request.user.first_name|default:request.user.username }}">Hello, {{ request.user.first_name|default:request.user.username }}</h1>
-    <p class="sub">Here is how LakbayTayu is doing today, {% now "l, F j" %}.</p>
+    <p class="sub">Here is how LakbayTayu PH is doing today, {% now "l, F j" %}.</p>
   </div>
   <div class="head-actions">
     <a class="btn" href="{% url 'tip_add' %}">+ Add tip</a>

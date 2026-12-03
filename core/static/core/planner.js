@@ -326,6 +326,8 @@ function drawItemForm(){
   const item = FORM.id ? TRIP.items.find(i => i.id === FORM.id) : null;
   const dest = TRIP.trip.destination_key ? DEST[TRIP.trip.destination_key] : null;
   const ideas = dest ? dest.chips.map((c, i) => `<span class="chip idea" onclick="useIdea(${i})">${escapeHtml(c)}</span>`).join('') : '';
+  const spots = dest && dest.spots && dest.spots.length
+    ? dest.spots.map((sp, i) => `<span class="chip idea spot" onclick="useSpot(${i})">&#128205; ${escapeHtml(sp.name)}</span>`).join('') : '';
   const prior = itemsFor(selectedDay).slice(-1)[0];
   const startDefault = item ? item.start_time : (prior ? (prior.end_time || addHour(prior.start_time)) : '09:00');
   const dayOptions = tripDays().map(d => `<option value="${d}">${fmtLong(d)}</option>`).join('');
@@ -334,6 +336,7 @@ function drawItemForm(){
     <div class="inline-form">
       <h4>${item ? 'Edit activity' : 'New activity'}</h4>
       ${ideas ? `<div class="ideas-label">Ideas for ${escapeHtml(dest.name)}</div><div class="chip-row ideas">${ideas}</div>` : ''}
+      ${spots ? `<div class="ideas-label">Popular tourist spots in ${escapeHtml(dest.name)} <span>tap one to fill in the activity and its place on the map</span></div><div class="chip-row ideas spots">${spots}</div>` : ''}
       <div class="field"><label>WHAT</label><input type="text" id="f-title" maxlength="120" placeholder="e.g. Island hopping"></div>
       <div class="field"><label>DAY</label><select id="f-day">${dayOptions}</select></div>
       <div class="two-col">
@@ -358,6 +361,18 @@ function drawItemForm(){
   setVal('f-end', item ? item.end_time : '');
   setVal('f-notes', item ? item.notes : '');
   drawPlacePicked();
+}
+
+// A popular tourist spot fills in the activity, its place (so it gets a pin on the map) and, if empty, the notes.
+function useSpot(i){
+  const dest = TRIP.trip.destination_key ? DEST[TRIP.trip.destination_key] : null;
+  const sp = dest && dest.spots && dest.spots[i];
+  if(!sp) return;
+  setVal('f-title', 'Visit ' + sp.name);
+  if(sp.lat != null) formPlace = { name: sp.name, lat: sp.lat, lng: sp.lng };
+  if(!getVal('f-notes') && sp.note) setVal('f-notes', sp.note);
+  drawPlacePicked();
+  document.querySelectorAll('.chip.spot').forEach((el, n) => el.classList.toggle('picked', n === i));
 }
 
 function closeForm(){ FORM = null; formPlace = null; placeResults = []; renderTrip(); }

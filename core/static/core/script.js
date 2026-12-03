@@ -497,7 +497,7 @@ const NAV_TABS = ['home','places','tips','profile'];
   // Destination content comes from core/destinations.py (one source of truth).
   const DEST = {};
   JSON.parse(document.getElementById('dest-data').textContent).forEach(d => {
-    DEST[d.key] = { wiki: d.wiki, imgs: d.imgs || [], key: d.key, name: d.name, place: d.place, cat: d.category, lat: d.lat, lng: d.lng, loc: d.place + '\nPhilippines', img: d.img, about: d.about, chips: d.chips, tips: d.tips };
+    DEST[d.key] = { wiki: d.wiki, imgs: d.imgs || [], key: d.key, name: d.name, place: d.place, cat: d.category, lat: d.lat, lng: d.lng, loc: d.place + '\nPhilippines', img: d.img, about: d.about, chips: d.chips, tips: d.tips, spots: d.spots || [] };
   });
 
   function openDetail(key){
@@ -511,10 +511,32 @@ const NAV_TABS = ['home','places','tips','profile'];
     document.getElementById('detail-about').textContent = d.about;
     document.getElementById('detail-chips').innerHTML = d.chips.map(c=>`<span class="chip">${escapeHtml(c)}</span>`).join('');
     document.getElementById('detail-tips-text').textContent = d.tips;
+    renderDetailSpots(d);
     currentDetailKey = key;
     updateSaveButton();
     loadLiveInfo(key);
     showScreen('detail');
+  }
+
+  // Popular tourist spots of a destination (curated list in core/spots.py), each with a map link
+  function spotMapLink(sp){
+    return sp.lat != null
+      ? `https://www.google.com/maps/search/?api=1&query=${sp.lat},${sp.lng}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sp.name)}`;
+  }
+
+  function renderDetailSpots(d){
+    const label = document.getElementById('detail-spots-label');
+    const list = document.getElementById('detail-spots');
+    if(!list) return;
+    const spots = d.spots || [];
+    label.style.display = list.style.display = spots.length ? '' : 'none';
+    list.innerHTML = spots.map((sp, i) => `
+      <div class="spot-item">
+        <span class="spot-num">${i + 1}</span>
+        <div class="spot-main"><h5>${escapeHtml(sp.name)} <em>${escapeHtml(sp.kind || '')}</em></h5><span>${escapeHtml(sp.note || '')}</span></div>
+        <a class="spot-map" href="${spotMapLink(sp)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeHtml(sp.name)} on the map">Map</a>
+      </div>`).join('');
   }
 
   // ============ LIVE INFO (Wikipedia + Foursquare, via our server) ============

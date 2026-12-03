@@ -1065,7 +1065,7 @@ class PasswordResetEmailTests(TestCase):
         self.assertRedirects(response, reverse('password_reset_done'))
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
-        self.assertEqual(message.subject, 'LakbayTayu: reset your password')
+        self.assertEqual(message.subject, 'LakbayTayu PH: reset your password')
         self.assertEqual(message.to, ['ana@example.com'])
         self.assertIn('Hi Ana', message.body)
         link = next(line for line in message.body.splitlines() if '/reset/' in line).strip()
@@ -1375,3 +1375,33 @@ class EndTripEarlyTests(TestCase):
         self.assertEqual(self._end(trip).status_code, 404)
         trip.refresh_from_db()
         self.assertFalse(trip.ended_early)
+
+
+class TouristSpotTests(TestCase):
+    """Every starting destination has popular tourist spots with map coordinates (migration 0007, core/spots.py)."""
+
+    def test_every_destination_has_spots_near_it(self):
+        from .spots import SPOTS
+        for dest in Destination.objects.all():
+            self.assertGreaterEqual(len(dest.spots), 4, dest.key)
+            self.assertEqual(dest.spots, SPOTS[dest.key])
+            for sp in dest.spots:
+                self.assertTrue(sp['name'] and sp['kind'] and sp['note'], (dest.key, sp))
+                self.assertLess(abs(sp['lat'] - dest.lat), 1.2, (dest.key, sp['name']))     # within about 130 km
+                self.assertLess(abs(sp['lng'] - dest.lng), 1.2, (dest.key, sp['name']))
+
+    def test_spots_reach_the_app_page(self):
+        user = User.objects.create_user('ana@example.com', 'ana@example.com', PASSWORD)
+        self.client.force_login(user)
+        response = self.client.get(reverse('home'))
+        elnido = [d for d in response.context['destinations'] if d['key'] == 'elnido'][0]
+        self.assertIn('Big Lagoon', [s['name'] for s in elnido['spots']])
+        self.assertContains(response, 'id="detail-spots"')
+        self.assertContains(response, 'Popular tourist spots')
+
+
+class SystemNameTests(TestCase):
+    def test_pages_say_lakbaytayu_ph(self):
+        self.assertContains(self.client.get(reverse('login')), 'LakbayTayu PH')
+        self.assertContains(self.client.get(reverse('login')), '<title>Login · LakbayTayu PH</title>')
+        self.assertContains(self.client.get(reverse('admin_login')), 'Admin login · LakbayTayu PH')

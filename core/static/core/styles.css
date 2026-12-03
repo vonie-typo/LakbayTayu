@@ -528,7 +528,7 @@
     border-right:1px solid rgba(255,255,255,.06);
   }
   #phoneApp .bottomnav::before{
-    content:'LakbayTayu'; font-family:'Poppins',sans-serif; font-weight:700; font-size:20px; color:var(--lime);
+    content:'LakbayTayu PH'; font-family:'Poppins',sans-serif; font-weight:700; font-size:20px; color:var(--lime);
     padding:6px 0 6px 44px; margin:0 10px 30px;
     background:url('Images/logo.svg') left center / 34px 34px no-repeat;
   }
@@ -1432,3 +1432,26 @@
 .chip.ended{ color:#ffb07f; border-color:rgba(242,121,60,.45); }
 #phoneApp.light-mode .end-trip-btn{ color:#b4501c; }
 #phoneApp.light-mode .chip.ended{ color:#b4501c; }
+
+/* ---------- popular tourist spots (destination page + activity form) ---------- */
+.spot-list{ display:flex; flex-direction:column; gap:8px; }
+.spot-item{ display:flex; align-items:center; gap:12px; background:var(--card-dark); border:1px solid var(--card-edge); border-radius:12px; padding:10px 12px; }
+.spot-num{ width:26px; height:26px; flex-shrink:0; border-radius:50%; background:var(--orange); color:#fff; font:700 12px 'Poppins',sans-serif; display:flex; align-items:center; justify-content:center; }
+.spot-main{ flex:1; min-width:0; }
+.spot-main h5{ color:#fff; font-size:13px; font-weight:700; margin-bottom:2px; }
+.spot-main h5 em{ font-style:normal; font-weight:600; font-size:10.5px; color:var(--lime-soft); background:rgba(169,224,108,.12); padding:2px 7px; border-radius:999px; margin-left:4px; }
+.spot-main span{ color:var(--muted); font-size:11.5px; line-height:1.45; display:block; }
+.spot-map{ flex-shrink:0; font:700 11.5px 'Poppins',sans-serif; color:var(--lime-soft); text-decoration:none; border:1px solid var(--input-edge); border-radius:999px; padding:5px 11px; }
+.spot-map:hover{ background:rgba(169,224,108,.1); }
+.ideas-label span{ font-weight:500; color:var(--muted); margin-left:6px; text-transform:none; letter-spacing:0; }
+.chip.idea.spot.picked{ background:var(--lime-soft); color:var(--teal-dark); }
+@media (min-width:900px){
+  .spot-item{ padding:12px 16px; }
+  .spot-main h5{ font-size:15px; }
+  .spot-main span{ font-size:13px; }
+}
+#phoneApp.light-mode .spot-item{ background:#fff; border-color:#eae4d2; }
+#phoneApp.light-mode .spot-main h5{ color:#1f2a1f; }
+#phoneApp.light-mode .spot-main span{ color:#5b6b56; }
+#phoneApp.light-mode .spot-main h5 em{ color:#2f7d4f; background:#e3f0d8; }
+#phoneApp.light-mode .spot-map{ color:#2f7d4f; border-color:#d8d2ba; }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin login · LakbayTayu</title>
+  <title>Admin login · LakbayTayu PH</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'core/Images/logo.svg' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
   <main class="aa-shell">
     <!-- left: what the admin area is for -->
     <section class="aa-panel" aria-label="About the admin dashboard">
-      <div class="aa-brand"><img src="{% static 'core/Images/logo.svg' %}" alt=""> LakbayTayu <span>Admin</span></div>
+      <div class="aa-brand"><img src="{% static 'core/Images/logo.svg' %}" alt=""> LakbayTayu PH <span>Admin</span></div>
       <img class="aa-badge" src="{% static 'core/Images/logo-full.svg' %}" alt="">
       <h2>Keep the travel content up to date</h2>
       <ul class="aa-list">
@@ -28,7 +28,7 @@
       <div class="aa-card">
         <span class="aa-chip">Admins only</span>
         <h1>Admin login</h1>
-        <p class="sub">Log in with an admin account to manage LakbayTayu.</p>
+        <p class="sub">Log in with an admin account to manage LakbayTayu PH.</p>
         {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
         {% if messages %}{% for m in messages %}<div class="flash {{ m.tags }}" role="alert">{{ m }}</div>{% endfor %}{% endif %}
         <form method="post" class="login-form aa-form">

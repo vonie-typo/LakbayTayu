@@ -1,7 +1,8 @@
 {% extends 'core/base.html' %}
 {% load static %}
 
-{% block title %}LakbayTayu{% endblock %}
+{% block title %}LakbayTayu PH{% endblock %}
+{% block title_suffix %}{% endblock %}
 
 {# LakbayTayu uses its own styles.css, so switch Bootstrap off here #}
 {% block bootstrap_css %}{% endblock %}
@@ -11,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261203d">
+<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261204">
 {% endblock %}
 
 {% block content %}
@@ -24,7 +25,7 @@
     <!-- HOME -->
     <div class="screen active" id="screen-home">
       <div class="topbar">
-        <div class="brand"><span class="dot"></span> LakbayTayu</div>
+        <div class="brand"><span class="dot"></span> LakbayTayu PH</div>
       </div>
       <div class="navlinks" id="navlinks-home"></div>
       <div class="scroll">
@@ -41,7 +42,7 @@
               <button class="plan-btn" onclick="openPlanner()">Plan a Trip</button>
             </div>
           </div>
-          <img class="home-hero-logo" src="{% static 'core/Images/logo-full.svg' %}" alt="LakbayTayu - Your Journey Together">
+          <img class="home-hero-logo" src="{% static 'core/Images/logo-full.svg' %}" alt="LakbayTayu PH - Your Journey Together">
           {% if feat %}<button class="home-hero-place" onclick="openDetail('{{ feat.key }}')">Featured: {{ feat.name }}, {{ feat.place }}</button>{% endif %}
         </section>
         {% endwith %}
@@ -96,7 +97,7 @@
     <!-- PLACES -->
     <div class="screen" id="screen-places">
       <div class="topbar">
-        <div class="brand"><span class="dot"></span> LakbayTayu</div>
+        <div class="brand"><span class="dot"></span> LakbayTayu PH</div>
       </div>
       <div class="navlinks" id="navlinks-places"></div>
       <div class="scroll">
@@ -125,7 +126,7 @@
     <!-- TIPS -->
     <div class="screen" id="screen-tips">
       <div class="topbar">
-        <div class="brand"><span class="dot"></span> LakbayTayu</div>
+        <div class="brand"><span class="dot"></span> LakbayTayu PH</div>
       </div>
       <div class="navlinks" id="navlinks-tips"></div>
       <div class="scroll">
@@ -150,7 +151,7 @@
     <!-- PROFILE -->
     <div class="screen" id="screen-profile">
       <div class="topbar">
-        <div class="brand"><span class="dot"></span> LakbayTayu</div>
+        <div class="brand"><span class="dot"></span> LakbayTayu PH</div>
       </div>
       <div class="navlinks" id="navlinks-profile"></div>
       <div class="scroll">
@@ -382,6 +383,8 @@
         <div class="detail-about" id="detail-about"></div>
         <div class="detail-label">Things to do</div>
         <div class="chip-row" id="detail-chips"></div>
+        <div class="detail-label" id="detail-spots-label">Popular tourist spots</div>
+        <div class="spot-list" id="detail-spots"></div>
         <div class="detail-label">Travel tips</div>
         <div class="detail-tips" id="detail-tips-text"></div>
         <div id="detail-live">
@@ -422,6 +425,6 @@
   const PROFILE_URL = "{% url 'profile_api' %}";
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="{% static 'core/script.js' %}?v=20261203"></script>
-<script src="{% static 'core/planner.js' %}?v=20261203c"></script>
+<script src="{% static 'core/script.js' %}?v=20261204"></script>
+<script src="{% static 'core/planner.js' %}?v=20261204"></script>
 {% endblock %}
