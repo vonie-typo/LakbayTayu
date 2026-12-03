@@ -1212,6 +1212,20 @@
 .caps-hint[hidden]{ display:none; }
 
 .login-form .auth-error, .login-form .auth-success{ border-radius:12px; font-size:13px; padding:11px 14px; margin:0 0 14px; }
+/* success notes on the login and sign-up pages ("Email verified and account created! Please log in.") need to be
+   readable on the dark green background on every screen size, so they get a solid light box with dark text */
+.login-form .auth-success{
+  display:none; align-items:center; gap:10px;
+  color:#0f3a22; background:#dff5c9; border:1px solid #8fd14f;
+  font-size:14px; font-weight:700; line-height:1.4; padding:12px 14px;
+  box-shadow:0 6px 18px -8px rgba(143,209,79,.55);
+}
+.login-form .auth-success.show{ display:flex; }
+.login-form .auth-success::before{
+  content:'\2713'; flex:none; width:22px; height:22px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:#3f8f3a; color:#fff; font-size:13px; font-weight:800;
+}
 .login-submit{
   height:52px; padding:0; border-radius:14px; margin-top:8px; font-weight:600; font-size:15.5px; letter-spacing:.01em;
 }
