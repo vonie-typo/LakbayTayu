@@ -18,7 +18,7 @@ from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import email_check, email_otp, login_limits, weather
+from . import bad_words, email_check, email_otp, login_limits, weather
 from .catalog import get_destination, live_categories, live_destinations, live_keys, live_packing, live_tips
 from .destinations import CATEGORY_LABELS, GATEWAYS, GATEWAYS_BY_KEY, POPULAR_LIMIT
 from .models import (BOOKING_KINDS, EXPENSE_CATEGORIES, PACE_CHOICES, Booking, Expense, ItineraryItem,
@@ -131,6 +131,8 @@ def signup_view(request):
             except ValidationError:
                 error = 'Enter a valid email address.'
 
+        if not error and (bad_words.is_offensive(name) or bad_words.is_offensive(email.partition('@')[0])):
+            error = bad_words.MESSAGE
         if not error and password != confirm:
             error = 'Passwords do not match.'
         if not error and User.objects.filter(username=email).exists():
@@ -287,6 +289,11 @@ def api_login_required(view):
             return JsonResponse({'ok': False, 'error': 'Please log in again.'}, status=401)
         if is_admin_account(request.user):
             return JsonResponse({'ok': False, 'error': 'Admin accounts cannot use the app.'}, status=403)
+        if request.method in ('POST', 'PUT', 'PATCH'):
+            # Trip names, activities, notes, expenses, bookings...: nothing offensive is saved (core/bad_words.py)
+            data = _json_body(request)
+            if data is not None and bad_words.find_in(data) is not None:
+                return JsonResponse({'ok': False, 'error': bad_words.MESSAGE}, status=400)
         return view(request, *args, **kwargs)
     return wrapper
 

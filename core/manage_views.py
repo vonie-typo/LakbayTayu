@@ -18,7 +18,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from . import login_limits
+from . import email_check, email_otp, login_limits
 from .forms import DestinationForm, PackingForm, ProfileForm, TipForm, mask_password_fields
 from .models import Destination, PackingItem, SavedDestination, TravelTip, Trip
 from .photos import place_images
@@ -501,22 +501,78 @@ def reports_users_csv(request):
 
 @staff_required
 def admin_settings(request):
+    """Profile and password. A new password is saved only after the 6-digit code emailed to the admin's
+    address is entered (core/email_otp.py, the same check as the traveler's Settings)."""
     profile_form = ProfileForm(instance=request.user, prefix='profile')
     password_form = mask_password_fields(PasswordChangeForm(request.user, prefix='pw'))
+    pending = email_otp.pending(request, 'password')
+    if pending and pending.get('user_id') != request.user.pk:          # another account's leftover
+        email_otp.clear(request, 'password')
+        pending = None
+    code_error = ''
     if request.method == 'POST':
-        if request.POST.get('which') == 'password':
+        which = request.POST.get('which')
+        if which == 'password':
             password_form = mask_password_fields(PasswordChangeForm(request.user, request.POST, prefix='pw'))
             if password_form.is_valid():
-                user = password_form.save()
-                update_session_auth_hash(request, user)       # keeps you logged in
+                if not request.user.email:
+                    messages.error(request, 'Add your email address in Profile first, so the code can be sent.')
+                    return redirect('admin_settings')
+                # Nothing changes yet: the new password waits for the emailed code.
+                email_otp.start_password_change(request, request.user, password_form.cleaned_data['new_password1'])
+                problem = email_otp.send_code(request, 'password')
+                if problem:
+                    email_otp.clear(request, 'password')
+                    messages.error(request, problem)
+                else:
+                    messages.success(request, f'We sent a 6-digit code to {request.user.email}. '
+                                              'Enter it below to change your password.')
+                return redirect('admin_settings')
+        elif which == 'password_cancel':
+            email_otp.clear(request, 'password')
+            messages.success(request, 'Password change cancelled. Your password is the same as before.')
+            return redirect('admin_settings')
+        elif which == 'password_resend':
+            problem = email_otp.send_code(request, 'password') if pending else email_otp.EXPIRED['password']
+            if problem:
+                messages.error(request, problem)
+            else:
+                messages.success(request, f'We sent a new code to {pending["email"]}.')
+            return redirect('admin_settings')
+        elif which == 'password_code':
+            if not pending:
+                messages.error(request, email_otp.EXPIRED['password'])
+                return redirect('admin_settings')
+            ok, code_error = email_otp.check_code(request, request.POST.get('code', ''), 'password')
+            if ok:
+                if request.user.password != pending['old']:            # changed some other way meanwhile
+                    email_otp.clear(request, 'password')
+                    messages.error(request, 'Your password was changed in the meantime. Please start again.')
+                    return redirect('admin_settings')
+                request.user.password = pending['password']            # already hashed
+                request.user.save(update_fields=['password'])
+                email_otp.clear(request, 'password')
+                update_session_auth_hash(request, request.user)        # keeps you logged in
                 messages.success(request, 'Password changed.')
                 return redirect('admin_settings')
         else:
+            old_email = request.user.email
             profile_form = ProfileForm(request.POST, instance=request.user, prefix='profile')
+            if profile_form.is_valid():
+                email = profile_form.cleaned_data['email'].strip().lower()
+                problem = (email_check.problem_with(email, login_limits._client_ip(request))
+                           if email != (old_email or '').lower() else None)
+                if problem:                     # password codes go to this address, so it must be real
+                    profile_form.add_error('email', problem)
             if profile_form.is_valid():
                 profile_form.save()
                 messages.success(request, 'Profile saved.')
                 return redirect('admin_settings')
+    pending = email_otp.pending(request, 'password')
+    if pending and pending.get('user_id') != request.user.pk:
+        pending = None
     return render(request, 'core/manage/settings.html', {
         'profile_form': profile_form, 'password_form': password_form,
+        'pending_password': pending, 'code_error': code_error,
+        'resend_wait': email_otp.resend_wait(pending) if pending else 0,
     })

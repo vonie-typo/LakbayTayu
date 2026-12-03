@@ -434,3 +434,9 @@ tbody tr:hover td{ background:#fdfbf4; }
 .do-card h1{ font-size:22px; line-height:1.25; margin-bottom:10px; }
 .do-card p{ margin:0 0 22px; color:var(--soft); font-size:14.5px; line-height:1.55; }
 .do-card .btn{ height:48px; display:flex; align-items:center; justify-content:center; border-radius:12px; }
+
+/* admin Settings: emailed code before a password change */
+.field input.otp-code{ max-width:220px; font-size:22px; font-weight:700; letter-spacing:.35em; text-align:center; font-variant-numeric:tabular-nums; }
+.otp-more{ margin-top:12px; }
+.otp-more form{ display:inline; }
+.btn[disabled]{ opacity:.55; cursor:not-allowed; }

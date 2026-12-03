@@ -906,14 +906,68 @@ class AdminSettingsTests(AdminAreaBase):
         self.staff.refresh_from_db()
         self.assertEqual(self.staff.first_name, 'Boss')
 
-    def test_password_change_keeps_you_logged_in(self):
-        new = 'An0ther-Str0ng-Pass!'
+    def _start_change(self, new='An0ther-Str0ng-Pass!'):
+        from django.core import mail
+        from django.core.cache import cache
+        cache.clear()
+        mail.outbox.clear()
         response = self.client.post(reverse('admin_settings'), {
             'which': 'password', 'pw-old_password': PASSWORD, 'pw-new_password1': new, 'pw-new_password2': new})
         self.assertRedirects(response, reverse('admin_settings'))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.staff.email])
+        import re
+        return re.match(r'(\d{6}) ', mail.outbox[0].subject).group(1)
+
+    def test_password_change_needs_the_emailed_code(self):
+        new = 'An0ther-Str0ng-Pass!'
+        code = self._start_change(new)
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.check_password(PASSWORD))          # nothing changed yet
+        page = self.client.get(reverse('admin_settings')).content.decode()
+        self.assertIn('enter the code', page)
+        self.assertIn('name="code"', page)
+        response = self.client.post(reverse('admin_settings'), {'which': 'password_code', 'code': code})
+        self.assertRedirects(response, reverse('admin_settings'))
         self.staff.refresh_from_db()
         self.assertTrue(self.staff.check_password(new))
-        self.assertEqual(self.client.get(reverse('admin_dashboard')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('admin_dashboard')).status_code, 200)   # still logged in
+
+    def test_wrong_code_keeps_the_old_password(self):
+        code = self._start_change()
+        wrong = '000000' if code != '000000' else '111111'
+        response = self.client.post(reverse('admin_settings'), {'which': 'password_code', 'code': wrong})
+        self.assertContains(response, 'That code is not right')
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.check_password(PASSWORD))
+
+    def test_cancel_keeps_the_old_password(self):
+        code = self._start_change()
+        self.client.post(reverse('admin_settings'), {'which': 'password_cancel'})
+        self.client.post(reverse('admin_settings'), {'which': 'password_code', 'code': code})
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.check_password(PASSWORD))
+        self.assertNotIn('name="code"', self.client.get(reverse('admin_settings')).content.decode())
+
+    @override_settings(EMAIL_MAILBOX_CHECK=True)
+    def test_profile_refuses_a_made_up_gmail(self):
+        from django.core.cache import cache
+        cache.clear()
+        data = {'which': 'profile', 'profile-username': 'boss', 'profile-first_name': 'Boss'}
+        with otp_mock.patch('core.email_check.smtplib.SMTP', _FakeGmail):
+            response = self.client.post(reverse('admin_settings'), dict(data, **{'profile-email': 'nobody.here.42@gmail.com'}))
+            self.assertContains(response, 'Gmail account doesn')
+            response = self.client.post(reverse('admin_settings'), dict(data, **{'profile-email': 'boss@gmial.com'}))
+            self.assertContains(response, 'Did you mean boss@gmail.com')
+            response = self.client.post(reverse('admin_settings'), dict(data, **{'profile-email': _FakeGmail.REAL}))
+            self.assertRedirects(response, reverse('admin_settings'))
+        self.staff.refresh_from_db()
+        self.assertEqual(self.staff.email, _FakeGmail.REAL)
+
+    def test_new_code_waits_a_minute(self):
+        self._start_change()
+        response = self.client.post(reverse('admin_settings'), {'which': 'password_resend'}, follow=True)
+        self.assertContains(response, 'Please wait')
 
     def test_password_change_rejects_wrong_old_password_and_weak_new(self):
         self.client.post(reverse('admin_settings'), {
@@ -2019,3 +2073,54 @@ class GmailAddressCheckTests(TestCase):
         with otp_mock.patch('core.email_check.smtplib.SMTP', _FakeGmail):
             self.assertEqual(email_check.mailbox_status('qzxvkjhwqpl.nope@gmail.com'), email_check.UNKNOWN)
         self.assertEqual(_FakeGmail.calls, 0)
+
+
+class BadWordFilterTests(AdminAreaBase):
+    """Offensive and vulgar words (English and Filipino, including disguised spellings) are refused."""
+    # Kept encoded so the test file itself has no slurs in plain text
+    import codecs as _codecs
+    SLUR = _codecs.decode('avttre', 'rot13')
+    CURSE = _codecs.decode('shhhhpx', 'rot13')            # stretched spelling
+    TAGALOG = _codecs.decode('chgnat vanz b', 'rot13').replace(' ', '')
+
+    def _trip(self, **extra):
+        today = timezone.localdate()
+        payload = {'destination': 'Siargao', 'travelers': 1, 'start': (today + timedelta(days=5)).isoformat(),
+                   'end': (today + timedelta(days=7)).isoformat(), **extra}
+        return post_json(self.client, reverse('trips_api'), payload)
+
+    def test_checker(self):
+        from . import bad_words
+        for text in [self.SLUR, self.CURSE, self.TAGALOG, 'sh1t', 'b i t c h']:
+            self.assertTrue(bad_words.is_offensive(text), text)
+        for text in ['Puerto Princesa', 'Negros Occidental', 'Tangalan', 'Bobon Beach', 'Shiitake ramen',
+                     'Dick Gordon Ave', 'Hitchcock', 'Assistance desk', 'Cockfighting arena', 'Scunthorpe']:
+            self.assertFalse(bad_words.is_offensive(text), text)
+
+    def test_api_refuses_offensive_trip_name(self):
+        user = User.objects.create_user('cy@example.com', 'cy@example.com', PASSWORD)
+        self.client.force_login(user)
+        res = self._trip(name=f'{self.CURSE} trip')
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('offensive', res.json()['error'])
+        self.assertFalse(Trip.objects.filter(user=user).exists())
+        self.assertEqual(self._trip(name='Surf week').status_code, 201)
+
+    def test_urls_and_confirmation_codes_are_not_checked(self):
+        from . import bad_words
+        self.assertIsNone(bad_words.find_in({'url': f'https://x.ph/{self.CURSE}', 'confirmation': 'FCK123'}))
+        self.assertIsNotNone(bad_words.find_in({'items': [{'notes': self.SLUR}]}))
+
+    def test_signup_refuses_offensive_name(self):
+        from django.core import mail
+        self.client.logout()
+        res = self.client.post(reverse('signup'), {'name': self.TAGALOG, 'email': 'dee@example.com',
+                                                   'password': PASSWORD, 'confirm': PASSWORD}, follow=True)
+        self.assertContains(res, 'offensive')
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_admin_tip_refuses_offensive_text(self):
+        res = self.client.post(reverse('tip_add'), {'tag': 'Food', 'text': f'The {self.SLUR} food', 'status': 'live'})
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'offensive')
+        self.assertFalse(TravelTip.objects.filter(tag='Food').exists())

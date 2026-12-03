@@ -26,10 +26,52 @@
   <div class="form-actions"><button class="btn primary" type="submit">Save profile</button></div>
 </form>
 
+{% if pending_password %}
+<section class="panel form" aria-labelledby="pw-code-title">
+  <h2 class="form-title" id="pw-code-title">Change password: enter the code</h2>
+  <p class="help">Your new password is saved only after you enter the 6-digit code we sent to
+    <strong>{{ pending_password.email }}</strong>. The code expires in 10 minutes.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="which" value="password_code">
+    <div class="grid">
+      <div class="field">
+        <label for="pw-code">6-digit code</label>
+        <input type="text" id="pw-code" name="code" class="otp-code" inputmode="numeric" autocomplete="one-time-code"
+               placeholder="123456" required autofocus{% if code_error %} aria-invalid="true" aria-describedby="pw-code-err"{% endif %}>
+        {% if code_error %}<p class="err" id="pw-code-err">{{ code_error }}</p>{% endif %}
+      </div>
+    </div>
+    <div class="form-actions"><button class="btn primary" type="submit">Verify and change password</button></div>
+  </form>
+  <div class="form-actions otp-more">
+    <form method="post">{% csrf_token %}<input type="hidden" name="which" value="password_resend">
+      <button class="btn ghost" type="submit" id="pw-resend"{% if resend_wait %} disabled data-wait="{{ resend_wait }}"{% endif %}>Send a new code{% if resend_wait %} ({{ resend_wait }}s){% endif %}</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="which" value="password_cancel">
+      <button class="btn ghost" type="submit">Cancel</button></form>
+  </div>
+</section>
+<script>
+  // digits only, and the "Send a new code" countdown
+  (function(){
+    var code = document.getElementById('pw-code');
+    code.addEventListener('input', function(){ code.value = code.value.replace(/\D/g, '').slice(0, 6); });
+    var btn = document.getElementById('pw-resend');
+    var left = parseInt(btn.dataset.wait || '0', 10);
+    if(!left) return;
+    var timer = setInterval(function(){
+      left -= 1;
+      if(left <= 0){ clearInterval(timer); btn.disabled = false; btn.textContent = 'Send a new code'; }
+      else btn.textContent = 'Send a new code (' + left + 's)';
+    }, 1000);
+  })();
+</script>
+{% else %}
 <form method="post" class="panel form" novalidate>
   {% csrf_token %}
   <input type="hidden" name="which" value="password">
   <h2 class="form-title">Change password</h2>
+  <p class="help">For your security, we email a 6-digit code to <strong>{{ request.user.email|default:"your email" }}</strong> before the new password is saved.</p>
   {% if password_form.non_field_errors %}{% for e in password_form.non_field_errors %}<p class="err">{{ e }}</p>{% endfor %}{% endif %}
   <div class="grid">
     {% for f in password_form %}
@@ -43,4 +85,5 @@
   </div>
   <div class="form-actions"><button class="btn primary" type="submit">Change password</button></div>
 </form>
+{% endif %}
 {% endblock %}

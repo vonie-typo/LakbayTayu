@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth.models import User
 from django.utils.text import slugify
 
+from . import bad_words
 from .destinations import POPULAR_LIMIT
 from .models import Destination, PackingItem, TravelTip
 
@@ -33,7 +34,19 @@ def mask_password_fields(form):
     return form
 
 
-class DestinationForm(forms.ModelForm):
+class NoBadWordsMixin:
+    """Refuses offensive or vulgar words in any text field of the form (core/bad_words.py)."""
+    def clean(self):
+        cleaned = super().clean()
+        for name, value in list(cleaned.items()):
+            if isinstance(value, str) and name not in ('key', 'lat', 'lng'):
+                check = value.partition('@')[0] if name == 'email' else value
+                if bad_words.is_offensive(check):
+                    self.add_error(name, bad_words.MESSAGE)
+        return cleaned
+
+
+class DestinationForm(NoBadWordsMixin, forms.ModelForm):
     chips_text = forms.CharField(
         label='Highlights', required=False,
         widget=forms.Textarea(attrs={'rows': 4, 'placeholder': 'Island hopping\nSunset sailing\nBeachfront dining'}),
@@ -120,7 +133,7 @@ class DestinationForm(forms.ModelForm):
         return super().save(commit)
 
 
-class TipForm(forms.ModelForm):
+class TipForm(NoBadWordsMixin, forms.ModelForm):
     class Meta:
         model = TravelTip
         fields = ['tag', 'text', 'status']
@@ -141,7 +154,7 @@ class TipForm(forms.ModelForm):
         return self.cleaned_data['text'].strip()
 
 
-class PackingForm(forms.ModelForm):
+class PackingForm(NoBadWordsMixin, forms.ModelForm):
     class Meta:
         model = PackingItem
         fields = ['label', 'status']
@@ -153,7 +166,7 @@ class PackingForm(forms.ModelForm):
         return self.cleaned_data['label'].strip()
 
 
-class ProfileForm(forms.ModelForm):
+class ProfileForm(NoBadWordsMixin, forms.ModelForm):
     """The admin's own username, display name and email."""
     class Meta:
         model = User
