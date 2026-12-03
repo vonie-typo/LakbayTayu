@@ -211,3 +211,8 @@ else:
     }
     DEFAULT_FROM_EMAIL = 'LakbayTayu PH <no-reply@lakbaytayu.local>'
 
+# Before a sign-up code is sent, ask Gmail whether a @gmail.com address exists (core/email_check.py).
+# Off while the tests run, so they never touch the network.
+EMAIL_MAILBOX_CHECK = os.environ.get('EMAIL_MAILBOX_CHECK', '1') != '0' and 'test' not in _sys.argv[1:2]
+EMAIL_CHECK_HELO = 'vonie.pythonanywhere.com'
+

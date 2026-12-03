@@ -18,7 +18,7 @@ from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import email_otp, login_limits, weather
+from . import email_check, email_otp, login_limits, weather
 from .catalog import get_destination, live_categories, live_destinations, live_keys, live_packing, live_tips
 from .destinations import CATEGORY_LABELS, GATEWAYS, GATEWAYS_BY_KEY, POPULAR_LIMIT
 from .models import (BOOKING_KINDS, EXPENSE_CATEGORIES, PACE_CHOICES, Booking, Expense, ItineraryItem,
@@ -140,6 +140,9 @@ def signup_view(request):
                 validate_password(password)   # uses AUTH_PASSWORD_VALIDATORS in settings.py
             except ValidationError as e:
                 error = ' '.join(e.messages)
+        if not error:
+            # Gmail typos and made-up Gmail accounts are refused before any code is sent
+            error = email_check.problem_with(email, login_limits._client_ip(request))
 
         if error:
             messages.error(request, error)

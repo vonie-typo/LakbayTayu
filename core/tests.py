@@ -1488,7 +1488,7 @@ class SignupEmailCodeTests(TestCase):
     def setUp(self):
         otp_cache.clear()
 
-    def sign_up(self, email='new@gmail.com'):
+    def sign_up(self, email='new.traveler@gmail.com'):
         return self.client.post(reverse('signup'), {
             'name': 'Nina', 'email': email, 'password': PASSWORD, 'confirm': PASSWORD})
 
@@ -1499,13 +1499,13 @@ class SignupEmailCodeTests(TestCase):
         self.sign_up()
         self.assertEqual(len(mail.outbox), 1)
         msg = mail.outbox[0]
-        self.assertEqual(msg.to, ['new@gmail.com'])
+        self.assertEqual(msg.to, ['new.traveler@gmail.com'])
         code = self.code()
         self.assertRegex(code, r'^\d{6}$')
         self.assertIn(code, msg.body)
         self.assertIn('Hi Nina', msg.body)
         page = self.client.get(reverse('signup_verify'))
-        self.assertContains(page, 'new@gmail.com')
+        self.assertContains(page, 'new.traveler@gmail.com')
         self.assertContains(page, 'autocomplete="one-time-code"')
 
     def test_password_and_code_are_not_stored_in_plain_text(self):
@@ -1519,7 +1519,7 @@ class SignupEmailCodeTests(TestCase):
         wrong = '000000' if self.code() != '000000' else '111111'
         response = self.client.post(reverse('signup_verify'), {'code': wrong})
         self.assertContains(response, '4 tries left')
-        self.assertFalse(User.objects.filter(username='new@gmail.com').exists())
+        self.assertFalse(User.objects.filter(username='new.traveler@gmail.com').exists())
 
     def test_five_wrong_codes_cancel_the_code(self):
         self.sign_up()
@@ -1529,7 +1529,7 @@ class SignupEmailCodeTests(TestCase):
             self.client.post(reverse('signup_verify'), {'code': wrong})
         response = self.client.post(reverse('signup_verify'), {'code': right})
         self.assertContains(response, 'no longer be used')
-        self.assertFalse(User.objects.filter(username='new@gmail.com').exists())
+        self.assertFalse(User.objects.filter(username='new.traveler@gmail.com').exists())
 
     def test_expired_code_is_refused(self):
         self.sign_up()
@@ -1537,7 +1537,7 @@ class SignupEmailCodeTests(TestCase):
         with otp_mock.patch('core.email_otp.time.time', return_value=email_otp.time.time() + 11 * 60):
             response = self.client.post(reverse('signup_verify'), {'code': right})
         self.assertContains(response, 'expired')
-        self.assertFalse(User.objects.filter(username='new@gmail.com').exists())
+        self.assertFalse(User.objects.filter(username='new.traveler@gmail.com').exists())
 
     def test_resend_waits_a_minute_then_sends_a_new_code(self):
         self.sign_up()
@@ -1553,11 +1553,11 @@ class SignupEmailCodeTests(TestCase):
         if second != first:      # the old code stops working
             with otp_mock.patch('core.email_otp.time.time', return_value=later + 1):
                 self.client.post(reverse('signup_verify'), {'code': first})
-            self.assertFalse(User.objects.filter(username='new@gmail.com').exists())
+            self.assertFalse(User.objects.filter(username='new.traveler@gmail.com').exists())
         with otp_mock.patch('core.email_otp.time.time', return_value=later + 2):
             response = self.client.post(reverse('signup_verify'), {'code': second})
         self.assertRedirects(response, reverse('login'))
-        user = User.objects.get(username='new@gmail.com')
+        user = User.objects.get(username='new.traveler@gmail.com')
         self.assertEqual(user.first_name, 'Nina')
         self.assertTrue(user.check_password(PASSWORD))
         self.assertNotIn(email_otp.SESSION_KEY, self.client.session)
@@ -1576,7 +1576,7 @@ class SignupEmailCodeTests(TestCase):
         with otp_mock.patch('core.email_otp.send_mail', side_effect=OSError('smtp down')):
             response = self.sign_up()
         self.assertContains(response, "couldn&#x27;t send the code")
-        self.assertContains(response, 'value="new@gmail.com"')
+        self.assertContains(response, 'value="new.traveler@gmail.com"')
         self.assertNotIn(email_otp.SESSION_KEY, self.client.session)
 
     def test_verify_page_needs_a_pending_signup(self):
@@ -1586,7 +1586,7 @@ class SignupEmailCodeTests(TestCase):
     def test_new_account_can_log_in(self):
         self.sign_up()
         self.client.post(reverse('signup_verify'), {'code': self.code()})
-        response = self.client.post(reverse('login'), {'email': 'new@gmail.com', 'password': PASSWORD})
+        response = self.client.post(reverse('login'), {'email': 'new.traveler@gmail.com', 'password': PASSWORD})
         self.assertRedirects(response, reverse('home'))
 
 
@@ -1913,3 +1913,109 @@ class NoSideStripeTests(TestCase):
             self.assertNotRegex(css, r'border-left\s*:', name)
             self.assertNotRegex(css, r'border-left-color', name)
             self.assertNotRegex(css, r'inset\s+[1-9]\d*px\s+0\s+0', name)
+
+
+# ---------------------------------------------------------------- real Gmail address check before sign-up codes
+
+from . import email_check                                       # noqa: E402
+
+
+class _FakeGmail:
+    """Stands in for smtplib.SMTP: knows one real mailbox."""
+    REAL = 'juan.realperson@gmail.com'
+    calls = 0
+
+    def __init__(self, host, port, timeout=None):
+        _FakeGmail.calls += 1
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def ehlo(self, name):
+        return 250, b'ok'
+
+    def mail(self, sender):
+        return 250, b'2.1.0 OK'
+
+    def rcpt(self, address):
+        if address == self.REAL:
+            return 250, b'2.1.5 OK'
+        return 550, b'5.1.1 The email account that you tried to reach does not exist.'
+
+
+@override_settings(EMAIL_MAILBOX_CHECK=True)
+class GmailAddressCheckTests(TestCase):
+    def setUp(self):
+        otp_cache.clear()
+        _FakeGmail.calls = 0
+
+    def _signup(self, email):
+        with otp_mock.patch('core.email_check.smtplib.SMTP', _FakeGmail):
+            return self.client.post(reverse('signup'), {'name': 'Juan', 'email': email,
+                                                        'password': PASSWORD, 'confirm': PASSWORD}, follow=True)
+
+    def test_made_up_gmail_is_refused_and_no_code_is_sent(self):
+        from django.core import mail
+        res = self._signup('qzxvkjhwqpl.nope@gmail.com')
+        self.assertContains(res, 'Gmail account doesn')
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertIsNone(self.client.session.get(email_otp.SESSION_KEY))
+
+    def test_real_gmail_gets_the_code(self):
+        from django.core import mail
+        res = self._signup(_FakeGmail.REAL)
+        self.assertRedirects(res, reverse('signup_verify'))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_gmail_typos_and_bad_names_are_caught_without_asking_gmail(self):
+        self.assertIn('Did you mean juan@gmail.com', email_check.gmail_problem('juan@gmial.com'))
+        self.assertIn('Did you mean', email_check.gmail_problem('juan.cruz@gmail.co'))
+        self.assertIn('6 to 30', email_check.gmail_problem('abc@gmail.com'))
+        self.assertIn('letters, numbers and dots', email_check.gmail_problem('juan..cruz@gmail.com'))
+        self.assertIn('letters, numbers and dots', email_check.gmail_problem('.juancruz@gmail.com'))
+        self.assertIn('letters, numbers and dots', email_check.gmail_problem('juan_cruz@gmail.com'))
+        self.assertIsNone(email_check.gmail_problem('juan.dela.cruz@gmail.com'))
+        self.assertIsNone(email_check.gmail_problem('juan.cruz+trips@gmail.com'))
+        self.assertIsNone(email_check.gmail_problem('ana@school.edu.ph'))
+        res = self._signup('juan@gmial.com')
+        self.assertContains(res, 'Did you mean juan@gmail.com')
+        self.assertEqual(_FakeGmail.calls, 0)
+
+    def test_other_email_providers_are_not_asked(self):
+        self._signup('ana@yahoo.com')
+        self.assertEqual(_FakeGmail.calls, 0)
+
+    def test_answers_are_cached(self):
+        self._signup('qzxvkjhwqpl.nope@gmail.com')
+        self._signup('qzxvkjhwqpl.nope@gmail.com')
+        self.assertEqual(_FakeGmail.calls, 1)
+
+    def test_when_gmail_cannot_be_reached_the_code_is_still_sent(self):
+        from django.core import mail
+        with otp_mock.patch('core.email_check.smtplib.SMTP', side_effect=OSError('port 25 blocked')):
+            res = self.client.post(reverse('signup'), {'name': 'Juan', 'email': 'someone.new.traveler@gmail.com',
+                                                       'password': PASSWORD, 'confirm': PASSWORD}, follow=True)
+        self.assertRedirects(res, reverse('signup_verify'))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_try_again_later_answers_do_not_block(self):
+        class Busy(_FakeGmail):
+            def rcpt(self, address):
+                return 450, b'4.2.1 try again later'
+        with otp_mock.patch('core.email_check.smtplib.SMTP', Busy):
+            self.assertEqual(email_check.mailbox_status('someone.new.traveler@gmail.com'), email_check.UNKNOWN)
+
+    def test_one_visitor_can_only_check_a_few_addresses_an_hour(self):
+        with otp_mock.patch('core.email_check.smtplib.SMTP', _FakeGmail):
+            for i in range(email_check.MAX_CHECKS_PER_HOUR + 3):
+                email_check.mailbox_status(f'made.up.person{i}@gmail.com', '1.2.3.4')
+        self.assertEqual(_FakeGmail.calls, email_check.MAX_CHECKS_PER_HOUR)
+
+    @override_settings(EMAIL_MAILBOX_CHECK=False)
+    def test_can_be_switched_off(self):
+        with otp_mock.patch('core.email_check.smtplib.SMTP', _FakeGmail):
+            self.assertEqual(email_check.mailbox_status('qzxvkjhwqpl.nope@gmail.com'), email_check.UNKNOWN)
+        self.assertEqual(_FakeGmail.calls, 0)
