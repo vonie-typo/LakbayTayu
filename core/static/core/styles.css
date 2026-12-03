@@ -1226,6 +1226,25 @@
 .login-footer a{ color:#ffa36f; }
 .auth-login .auth-footer{ color:var(--muted); }
 
+/* sign-up email code (core/templates/core/signup_verify.html) */
+.otp-email{ color:#fff; font-weight:600; word-break:break-all; }
+.login-form .field input.otp-input{
+  padding:0 18px; text-align:center; font-size:26px; font-weight:700; letter-spacing:.5em; text-indent:.5em;
+  font-variant-numeric:tabular-nums; height:60px;
+}
+.login-form .field input.otp-input::placeholder{ letter-spacing:.5em; color:#5f7c71; }
+.otp-resend{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin-top:18px; font-size:13.5px; color:var(--muted); }
+.link-btn{ background:none; border:0; padding:0; font:inherit; font-weight:600; color:#ffa36f; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.link-btn:disabled{ color:var(--muted); cursor:default; text-decoration:none; }
+.link-btn:focus-visible{ outline:2px solid var(--lime-soft); outline-offset:3px; border-radius:4px; }
+
+/* Settings > Change password: emailed code step */
+.cp-otp-note{ padding:0 20px 12px; font-size:13.5px; line-height:1.55; color:var(--muted); }
+.cp-otp-note b{ color:#fff; word-break:break-all; }
+#cp-step2 .field input.otp-input{ text-align:center; font-size:22px; font-weight:700; letter-spacing:.45em; text-indent:.45em; font-variant-numeric:tabular-nums; }
+.cp-otp-actions{ display:flex; justify-content:space-between; gap:12px; padding:12px 20px 0; font-size:13.5px; }
+#phoneApp.light-mode .cp-otp-note b{ color:#1f3a2c; }
+
 /* phones: the photo becomes a banner above the form */
 @media (max-width:899px){
   .auth-login.screen{ overflow-y:auto; }

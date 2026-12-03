@@ -1,0 +1,11 @@
+{% autoescape off %}Hi {{ name }},
+
+Welcome to LakbayTayu PH! Enter this code to confirm your email and finish creating your account:
+
+    {{ code }}
+
+The code expires in {{ minutes }} minutes. If you didn't sign up for LakbayTayu PH, you can ignore this email; no account will be made.
+
+Ingat sa biyahe!
+The LakbayTayu PH team
+{% endautoescape %}

@@ -1,0 +1,48 @@
+{% extends 'core/auth_base.html' %}
+
+{% block title %}Verify your email{% endblock %}
+{% block screen_class %}auth-login{% endblock %}
+
+{% block auth_content %}
+        <a class="login-back" href="{% url 'signup' %}" aria-label="Back to sign up">&#8592;</a>
+        <div class="login-brand"><span class="logo-dot" aria-hidden="true"></span>LakbayTayu PH</div>
+        <h1 class="login-title">Check your email</h1>
+        <p class="login-sub">We sent a {{ code_length }}-digit code to <strong class="otp-email">{{ email }}</strong>. Enter it below to finish creating your account. The code expires in 10 minutes.</p>
+
+        <form method="POST" class="login-form">
+          {% csrf_token %}
+          <div class="field">
+            <label for="id_code">Verification code</label>
+            <input type="text" id="id_code" name="code" class="otp-input" inputmode="numeric" autocomplete="one-time-code"
+                   placeholder="{% for _ in 'xxxxxx' %}•{% endfor %}" autofocus required>
+          </div>
+          {% for message in messages %}
+          <div class="{% if message.tags == 'success' %}auth-success{% else %}auth-error{% endif %} show" role="alert">{{ message }}</div>
+          {% endfor %}
+          <button type="submit" class="btn-primary login-submit" data-busy-text="Checking…">Verify and create account</button>
+        </form>
+
+        <form method="POST" class="otp-resend">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="resend">
+          <span>Didn't get it? Check your spam folder, or</span>
+          <button type="submit" class="link-btn" id="otp-resend-btn" data-wait="{{ resend_wait }}">Send a new code</button>
+        </form>
+
+        <div class="auth-footer login-footer">Wrong email? <a href="{% url 'signup' %}">Go back and change it</a></div>
+
+        <script>
+          (function () {
+            // Keep only digits in the code box, and count down before a new code can be sent.
+            var box = document.getElementById('id_code');
+            box.addEventListener('input', function () { box.value = box.value.replace(/\D/g, '').slice(0, {{ code_length }}); });
+            var btn = document.getElementById('otp-resend-btn');
+            var left = parseInt(btn.dataset.wait, 10) || 0;
+            function tick() {
+              if (left > 0) { btn.disabled = true; btn.textContent = 'Send a new code (' + left + 's)'; left -= 1; setTimeout(tick, 1000); }
+              else { btn.disabled = false; btn.textContent = 'Send a new code'; }
+            }
+            tick();
+          })();
+        </script>
+{% endblock %}

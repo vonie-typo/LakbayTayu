@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261204c">
+<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261205a">
 {% endblock %}
 
 {% block content %}
@@ -352,12 +352,21 @@
         </div>
         <div class="settings-section">
           <h4>Change password</h4>
-          <div class="field" style="padding:0 20px;"><label>CURRENT PASSWORD</label><input type="text" id="cp-current" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-          <div class="field" style="padding:12px 20px 0;"><label>NEW PASSWORD</label><input type="text" id="cp-new" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-          <div class="field" style="padding:12px 20px 0;"><label>CONFIRM NEW PASSWORD</label><input type="text" id="cp-confirm" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-          <div class="auth-error settings-msg" id="cp-error"></div>
+          <div id="cp-step1">
+            <div class="field" style="padding:0 20px;"><label>CURRENT PASSWORD</label><input type="text" id="cp-current" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+            <div class="field" style="padding:12px 20px 0;"><label>NEW PASSWORD</label><input type="text" id="cp-new" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+            <div class="field" style="padding:12px 20px 0;"><label>CONFIRM NEW PASSWORD</label><input type="text" id="cp-confirm" class="pw-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+            <div class="auth-error settings-msg" id="cp-error"></div>
+            <button class="btn-primary" id="cp-submit" style="margin:12px 20px 0; width:calc(100% - 40px);" onclick="handleChangePassword()">Update password</button>
+          </div>
+          <div id="cp-step2" class="cp-otp" hidden>
+            <p class="cp-otp-note">We sent a 6-digit code to <b id="cp-otp-email"></b>. Enter it to confirm the new password. The code expires in 10 minutes.</p>
+            <div class="field" style="padding:0 20px;"><label for="cp-code">VERIFICATION CODE</label><input type="text" id="cp-code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••"></div>
+            <div class="auth-error settings-msg" id="cp-otp-error"></div>
+            <button class="btn-primary" id="cp-verify" style="margin:12px 20px 0; width:calc(100% - 40px);" onclick="verifyPasswordCode()">Verify and change password</button>
+            <div class="cp-otp-actions"><button type="button" class="link-btn" id="cp-resend" onclick="resendPasswordCode()">Send a new code</button><button type="button" class="link-btn" onclick="cancelPasswordChange()">Cancel</button></div>
+          </div>
           <div class="settings-msg success" id="cp-success"></div>
-          <button class="btn-primary" style="margin:12px 20px 0; width:calc(100% - 40px);" onclick="handleChangePassword()">Update password</button>
         </div>
         <form method="POST" action="{% url 'delete_account' %}" onsubmit="return confirm('Delete this account? This cannot be undone.')">
           {% csrf_token %}
@@ -427,6 +436,6 @@
   const PROFILE_URL = "{% url 'profile_api' %}";
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="{% static 'core/script.js' %}?v=20261204b"></script>
+<script src="{% static 'core/script.js' %}?v=20261205a"></script>
 <script src="{% static 'core/planner.js' %}?v=20261204c"></script>
 {% endblock %}

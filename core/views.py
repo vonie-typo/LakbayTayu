@@ -18,7 +18,7 @@ from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import login_limits
+from . import email_otp, login_limits
 from .catalog import get_destination, live_categories, live_destinations, live_keys, live_packing, live_tips
 from .destinations import CATEGORY_LABELS, GATEWAYS, GATEWAYS_BY_KEY, POPULAR_LIMIT
 from .models import (BOOKING_KINDS, EXPENSE_CATEGORIES, PACE_CHOICES, Booking, Expense, ItineraryItem,
@@ -144,24 +144,101 @@ def signup_view(request):
             messages.error(request, error)
             context = {'name': name, 'email': email}
         else:
-            User.objects.create_user(username=email, email=email,
-                                     password=password, first_name=name)
-            # no auto login: send them to the login page
-            messages.success(request, 'Account created! Please log in.')
-            return redirect('login')
+            # The account is made only after the emailed code is entered (see core/email_otp.py).
+            email_otp.start(request, name, email, password)
+            problem = email_otp.send_code(request)
+            if problem:
+                email_otp.clear(request)
+                messages.error(request, problem)
+                context = {'name': name, 'email': email}
+            else:
+                return redirect('signup_verify')
 
     return render(request, 'core/signup.html', context)
+
+
+def signup_verify(request):
+    """Second step of sign up: enter the 6-digit code emailed to the new address."""
+    if request.user.is_authenticated:
+        return redirect('home')
+    data = email_otp.pending(request)
+    if not data:
+        messages.error(request, 'Please fill in the sign-up form first.')
+        return redirect('signup')
+
+    if request.method == 'POST':
+        if request.POST.get('action') == 'resend':
+            problem = email_otp.send_code(request)
+            if problem:
+                messages.error(request, problem)
+            else:
+                messages.success(request, f"We sent a new code to {data['email']}.")
+            return redirect('signup_verify')
+
+        ok, problem = email_otp.check_code(request, request.POST.get('code', ''))
+        if not ok:
+            messages.error(request, problem)
+        elif User.objects.filter(username=data['email']).exists():   # made in another tab meanwhile
+            email_otp.clear(request)
+            messages.error(request, 'An account with that email already exists. Please log in.')
+            return redirect('login')
+        else:
+            user = User(username=data['email'], email=data['email'], first_name=data['name'])
+            user.password = data['password']            # already hashed in email_otp.start
+            user.save()
+            email_otp.clear(request)
+            # no auto login: send them to the login page
+            messages.success(request, 'Email verified and account created! Please log in.')
+            return redirect('login')
+        data = email_otp.pending(request)
+
+    return render(request, 'core/signup_verify.html', {
+        'email': data['email'],
+        'resend_wait': email_otp.resend_wait(data),
+        'code_length': email_otp.CODE_LENGTH,
+    })
 
 
 @app_login_required
 @require_POST
 def change_password(request):
+    """Settings > Change password, in two steps:
+    1. current + new + confirm are checked, then a 6-digit code is emailed to the account's address;
+    2. action=verify with the code saves the new password (action=resend / cancel are also accepted)."""
+    def fail(msg):
+        return JsonResponse({'ok': False, 'error': msg}, status=400)
+
+    action = request.POST.get('action', '')
+    if action in ('verify', 'resend', 'cancel'):
+        data = email_otp.pending(request, 'password')
+        if data and data.get('user_id') != request.user.pk:          # another account's leftover
+            email_otp.clear(request, 'password')
+            data = None
+        if action == 'cancel':
+            email_otp.clear(request, 'password')
+            return JsonResponse({'ok': True})
+        if not data:
+            return fail(email_otp.EXPIRED['password'])
+        if action == 'resend':
+            problem = email_otp.send_code(request, 'password')
+            if problem:
+                return fail(problem)
+            return JsonResponse({'ok': True, 'code_sent': True, 'email': data['email']})
+        ok, problem = email_otp.check_code(request, request.POST.get('code', ''), 'password')
+        if not ok:
+            return fail(problem)
+        if request.user.password != data['old']:       # changed some other way meanwhile
+            email_otp.clear(request, 'password')
+            return fail('Your password was changed in the meantime. Please start again.')
+        request.user.password = data['password']       # hashed in email_otp.start_password_change
+        request.user.save(update_fields=['password'])
+        email_otp.clear(request, 'password')
+        update_session_auth_hash(request, request.user)   # keeps them logged in
+        return JsonResponse({'ok': True, 'changed': True})
+
     current = request.POST.get('current', '')
     new = request.POST.get('new', '')
     confirm = request.POST.get('confirm', '')
-
-    def fail(msg):
-        return JsonResponse({'ok': False, 'error': msg}, status=400)
 
     if not (current and new and confirm):
         return fail('Please fill in every field.')
@@ -176,10 +253,14 @@ def change_password(request):
     except ValidationError as e:
         return fail(' '.join(e.messages))
 
-    request.user.set_password(new)
-    request.user.save()
-    update_session_auth_hash(request, request.user)   # keeps them logged in
-    return JsonResponse({'ok': True})
+    # Nothing changes yet: the new password is saved only after the emailed code is entered.
+    email_otp.start_password_change(request, request.user, new)
+    problem = email_otp.send_code(request, 'password')
+    if problem:
+        email_otp.clear(request, 'password')
+        return fail(problem)
+    return JsonResponse({'ok': True, 'code_sent': True,
+                         'email': email_otp.pending(request, 'password')['email']})
 
 
 @app_login_required

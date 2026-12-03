@@ -22,9 +22,14 @@ class AuthTests(TestCase):
     def test_home_requires_login(self):
         self.assertEqual(self.client.get(reverse('home')).status_code, 302)
 
-    def test_signup_creates_account(self):
+    def test_signup_creates_account_after_email_code(self):
+        from django.core import mail
         response = self.client.post(reverse('signup'), {
             'name': 'Ben', 'email': 'Ben@Example.com', 'password': PASSWORD, 'confirm': PASSWORD})
+        self.assertRedirects(response, reverse('signup_verify'))
+        self.assertFalse(User.objects.filter(username='ben@example.com').exists())   # not until verified
+        code = mail.outbox[0].subject.split()[0]
+        response = self.client.post(reverse('signup_verify'), {'code': code})
         self.assertRedirects(response, reverse('login'))
         self.assertTrue(User.objects.filter(username='ben@example.com').exists())
 
@@ -1468,3 +1473,205 @@ class DetailPanelLayoutTests(TestCase):
         self.assertTrue(rules)
         for line in rules:
             self.assertNotIn('justify-content:center', line.replace(' ', ''))
+
+
+# ---------------------------------------------------------------- sign-up email code (OTP)
+
+from unittest import mock as otp_mock                          # noqa: E402
+
+from django.core.cache import cache as otp_cache              # noqa: E402
+
+from . import email_otp                                        # noqa: E402
+
+
+class SignupEmailCodeTests(TestCase):
+    def setUp(self):
+        otp_cache.clear()
+
+    def sign_up(self, email='new@gmail.com'):
+        return self.client.post(reverse('signup'), {
+            'name': 'Nina', 'email': email, 'password': PASSWORD, 'confirm': PASSWORD})
+
+    def code(self, n=-1):
+        return mail.outbox[n].subject.split()[0]
+
+    def test_code_is_emailed_and_page_shows_address(self):
+        self.sign_up()
+        self.assertEqual(len(mail.outbox), 1)
+        msg = mail.outbox[0]
+        self.assertEqual(msg.to, ['new@gmail.com'])
+        code = self.code()
+        self.assertRegex(code, r'^\d{6}$')
+        self.assertIn(code, msg.body)
+        self.assertIn('Hi Nina', msg.body)
+        page = self.client.get(reverse('signup_verify'))
+        self.assertContains(page, 'new@gmail.com')
+        self.assertContains(page, 'autocomplete="one-time-code"')
+
+    def test_password_and_code_are_not_stored_in_plain_text(self):
+        self.sign_up()
+        data = self.client.session[email_otp.SESSION_KEY]
+        self.assertNotIn(PASSWORD, json.dumps(data))
+        self.assertNotIn(self.code(), json.dumps(data))
+
+    def test_wrong_code_does_not_create_account_and_counts_down(self):
+        self.sign_up()
+        wrong = '000000' if self.code() != '000000' else '111111'
+        response = self.client.post(reverse('signup_verify'), {'code': wrong})
+        self.assertContains(response, '4 tries left')
+        self.assertFalse(User.objects.filter(username='new@gmail.com').exists())
+
+    def test_five_wrong_codes_cancel_the_code(self):
+        self.sign_up()
+        right = self.code()
+        wrong = '000000' if right != '000000' else '111111'
+        for _ in range(5):
+            self.client.post(reverse('signup_verify'), {'code': wrong})
+        response = self.client.post(reverse('signup_verify'), {'code': right})
+        self.assertContains(response, 'no longer be used')
+        self.assertFalse(User.objects.filter(username='new@gmail.com').exists())
+
+    def test_expired_code_is_refused(self):
+        self.sign_up()
+        right = self.code()
+        with otp_mock.patch('core.email_otp.time.time', return_value=email_otp.time.time() + 11 * 60):
+            response = self.client.post(reverse('signup_verify'), {'code': right})
+        self.assertContains(response, 'expired')
+        self.assertFalse(User.objects.filter(username='new@gmail.com').exists())
+
+    def test_resend_waits_a_minute_then_sends_a_new_code(self):
+        self.sign_up()
+        first = self.code()
+        response = self.client.post(reverse('signup_verify'), {'action': 'resend'}, follow=True)
+        self.assertContains(response, 'Please wait')
+        self.assertEqual(len(mail.outbox), 1)
+        later = email_otp.time.time() + 61
+        with otp_mock.patch('core.email_otp.time.time', return_value=later):
+            self.client.post(reverse('signup_verify'), {'action': 'resend'})
+        self.assertEqual(len(mail.outbox), 2)
+        second = self.code()
+        if second != first:      # the old code stops working
+            with otp_mock.patch('core.email_otp.time.time', return_value=later + 1):
+                self.client.post(reverse('signup_verify'), {'code': first})
+            self.assertFalse(User.objects.filter(username='new@gmail.com').exists())
+        with otp_mock.patch('core.email_otp.time.time', return_value=later + 2):
+            response = self.client.post(reverse('signup_verify'), {'code': second})
+        self.assertRedirects(response, reverse('login'))
+        user = User.objects.get(username='new@gmail.com')
+        self.assertEqual(user.first_name, 'Nina')
+        self.assertTrue(user.check_password(PASSWORD))
+        self.assertNotIn(email_otp.SESSION_KEY, self.client.session)
+
+    def test_one_address_gets_at_most_five_codes_an_hour(self):
+        for _ in range(5):
+            self.client.cookies.clear()
+            self.sign_up()
+        self.assertEqual(len(mail.outbox), 5)
+        self.client.cookies.clear()
+        response = self.sign_up()
+        self.assertContains(response, 'Too many codes were sent to this email')
+        self.assertEqual(len(mail.outbox), 5)
+
+    def test_email_failure_shows_message_and_keeps_form(self):
+        with otp_mock.patch('core.email_otp.send_mail', side_effect=OSError('smtp down')):
+            response = self.sign_up()
+        self.assertContains(response, "couldn&#x27;t send the code")
+        self.assertContains(response, 'value="new@gmail.com"')
+        self.assertNotIn(email_otp.SESSION_KEY, self.client.session)
+
+    def test_verify_page_needs_a_pending_signup(self):
+        response = self.client.get(reverse('signup_verify'))
+        self.assertRedirects(response, reverse('signup'))
+
+    def test_new_account_can_log_in(self):
+        self.sign_up()
+        self.client.post(reverse('signup_verify'), {'code': self.code()})
+        response = self.client.post(reverse('login'), {'email': 'new@gmail.com', 'password': PASSWORD})
+        self.assertRedirects(response, reverse('home'))
+
+
+class PasswordChangeEmailCodeTests(TestCase):
+    NEW = 'Brand-New-Pass-2026'
+
+    def setUp(self):
+        otp_cache.clear()
+        self.user = User.objects.create_user('ana@gmail.com', 'ana@gmail.com', PASSWORD, first_name='Ana')
+        self.client.force_login(self.user)
+
+    def step1(self, current=PASSWORD, new=None):
+        new = new or self.NEW
+        return self.client.post(reverse('password_change'), {'current': current, 'new': new, 'confirm': new})
+
+    def verify(self, code):
+        return self.client.post(reverse('password_change'), {'action': 'verify', 'code': code})
+
+    def code(self):
+        return mail.outbox[-1].subject.split()[0]
+
+    def test_password_is_not_changed_until_the_emailed_code_is_entered(self):
+        data = self.step1().json()
+        self.assertTrue(data['ok'] and data['code_sent'])
+        self.assertEqual(data['email'], 'ana@gmail.com')
+        self.assertEqual(mail.outbox[0].to, ['ana@gmail.com'])
+        self.assertIn('change your password', mail.outbox[0].subject)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(PASSWORD))            # still the old one
+        self.assertEqual(self.verify(self.code()).json(), {'ok': True, 'changed': True})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.NEW))
+        self.assertEqual(self.client.get(reverse('home')).status_code, 200)   # still logged in
+
+    def test_wrong_current_password_sends_no_code(self):
+        response = self.step1(current='wrong-password')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_wrong_code_keeps_old_password(self):
+        self.step1()
+        wrong = '000000' if self.code() != '000000' else '111111'
+        response = self.verify(wrong)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('tries left', response.json()['error'])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(PASSWORD))
+
+    def test_new_password_is_not_kept_in_plain_text(self):
+        self.step1()
+        stored = json.dumps(self.client.session[email_otp.PASSWORD_SESSION_KEY])
+        self.assertNotIn(self.NEW, stored)
+        self.assertNotIn(self.code(), stored)
+
+    def test_cancel_drops_the_request(self):
+        self.step1()
+        code = self.code()
+        self.client.post(reverse('password_change'), {'action': 'cancel'})
+        self.assertEqual(self.verify(code).status_code, 400)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(PASSWORD))
+
+    def test_code_fails_if_password_changed_another_way_meanwhile(self):
+        self.step1()
+        code = self.code()
+        self.user.set_password('Changed-Elsewhere-1')
+        self.user.save()
+        self.client.force_login(self.user)
+        self.assertEqual(self.verify(code).status_code, 400)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('Changed-Elsewhere-1'))
+
+    def test_resend_waits_a_minute(self):
+        self.step1()
+        response = self.client.post(reverse('password_change'), {'action': 'resend'})
+        self.assertIn('Please wait', response.json()['error'])
+        with otp_mock.patch('core.email_otp.time.time', return_value=email_otp.time.time() + 61):
+            response = self.client.post(reverse('password_change'), {'action': 'resend'})
+        self.assertTrue(response.json()['code_sent'])
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_verify_without_a_request_fails(self):
+        self.assertEqual(self.verify('123456').status_code, 400)
+
+    def test_settings_page_has_code_step(self):
+        page = self.client.get(reverse('home')).content.decode()
+        self.assertIn('id="cp-step2"', page)
+        self.assertIn('autocomplete="one-time-code"', page)

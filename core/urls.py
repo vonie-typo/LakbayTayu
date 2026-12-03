@@ -7,6 +7,7 @@ urlpatterns = [
     path('', views.home, name='home'),
     path('login/', views.login_view, name='login'),
     path('signup/', views.signup_view, name='signup'),
+    path('signup/verify/', views.signup_verify, name='signup_verify'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('password-change/', views.change_password, name='password_change'),
     path('delete-account/', views.delete_account, name='delete_account'),

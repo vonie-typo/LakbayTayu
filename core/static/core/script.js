@@ -79,16 +79,49 @@ const NAV_TABS = ['home','places','tips','profile'];
   }
 
   // ============ CHANGE PASSWORD (talks to Django) ============
+  // Two steps: the passwords are checked and a code is emailed (step 1), then the code saves it (step 2).
+  function showPasswordStep(step){
+    document.getElementById('cp-step1').hidden = step !== 1;
+    document.getElementById('cp-step2').hidden = step !== 2;
+  }
   function resetChangePasswordForm(){
-    ['cp-current','cp-new','cp-confirm'].forEach(id=>{
+    ['cp-current','cp-new','cp-confirm','cp-code'].forEach(id=>{
       const el = document.getElementById(id);
       if(el) el.value = '';
     });
     clearError('cp-error');
+    clearError('cp-otp-error');
     clearError('cp-success');
+    stopResendCountdown();
+    showPasswordStep(1);
   }
 
-  let changingPassword = false;   // ignore extra clicks while a change is being saved
+  let resendTimer = null;
+  function stopResendCountdown(){
+    clearTimeout(resendTimer);
+    const btn = document.getElementById('cp-resend');
+    if(btn){ btn.disabled = false; btn.textContent = 'Send a new code'; }
+  }
+  function startResendCountdown(seconds){
+    const btn = document.getElementById('cp-resend');
+    clearTimeout(resendTimer);
+    const tick = () => {
+      if(seconds > 0){ btn.disabled = true; btn.textContent = `Send a new code (${seconds}s)`; seconds -= 1; resendTimer = setTimeout(tick, 1000); }
+      else stopResendCountdown();
+    };
+    tick();
+  }
+
+  async function postPassword(fields){
+    const res = await fetch(CHANGE_PASSWORD_URL, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': CSRF_TOKEN },
+      body: new URLSearchParams(fields)
+    });
+    return res.json();
+  }
+
+  let changingPassword = false;   // ignore extra clicks while a request is on its way
   async function handleChangePassword(){
     if(changingPassword) return;
     clearError('cp-error');
@@ -108,25 +141,89 @@ const NAV_TABS = ['home','places','tips','profile'];
     }
 
     changingPassword = true;
+    const btn = document.getElementById('cp-submit');
+    btn.disabled = true; btn.textContent = 'Sending code…';
     try{
-      const res = await fetch(CHANGE_PASSWORD_URL, {
-        method: 'POST',
-        headers: { 'X-CSRFToken': CSRF_TOKEN },
-        body: new URLSearchParams({ current: current, new: newPw, confirm: confirmPw })
-      });
-      const data = await res.json();
+      const data = await postPassword({ current: current, new: newPw, confirm: confirmPw });
       if(!data.ok){
         showError('cp-error', data.error);
+        return;
+      }
+      // the passwords stay in step 1's boxes only until the code is checked; clear them now
+      ['cp-current','cp-new','cp-confirm'].forEach(id => { document.getElementById(id).value = ''; });
+      document.getElementById('cp-otp-email').textContent = data.email;
+      document.getElementById('cp-code').value = '';
+      clearError('cp-otp-error');
+      showPasswordStep(2);
+      startResendCountdown(60);
+      document.getElementById('cp-code').focus();
+    }catch(e){
+      showError('cp-error', 'Something went wrong. Please try again.');
+    }finally{
+      changingPassword = false;
+      btn.disabled = false; btn.textContent = 'Update password';
+    }
+  }
+
+  async function verifyPasswordCode(){
+    if(changingPassword) return;
+    clearError('cp-otp-error');
+    const code = document.getElementById('cp-code').value.replace(/\D/g, '');
+    if(code.length !== 6){
+      showError('cp-otp-error', 'Enter the 6-digit code from the email.');
+      return;
+    }
+    changingPassword = true;
+    const btn = document.getElementById('cp-verify');
+    btn.disabled = true;
+    try{
+      const data = await postPassword({ action: 'verify', code: code });
+      if(!data.ok){
+        showError('cp-otp-error', data.error);
+        if(/expired|start again|fill in the form/i.test(data.error) && !/new code/i.test(data.error)){
+          setTimeout(resetChangePasswordForm, 2500);
+        }
         return;
       }
       resetChangePasswordForm();
       showSuccess('cp-success', 'Password updated.');
     }catch(e){
-      showError('cp-error', 'Something went wrong. Please try again.');
+      showError('cp-otp-error', 'Something went wrong. Please try again.');
+    }finally{
+      changingPassword = false;
+      btn.disabled = false;
+    }
+  }
+
+  async function resendPasswordCode(){
+    if(changingPassword) return;
+    clearError('cp-otp-error');
+    changingPassword = true;
+    try{
+      const data = await postPassword({ action: 'resend' });
+      if(!data.ok){ showError('cp-otp-error', data.error); return; }
+      document.getElementById('cp-code').value = '';
+      startResendCountdown(60);
+      showSuccess('cp-success', 'We sent a new code to ' + data.email + '.');
+    }catch(e){
+      showError('cp-otp-error', 'Something went wrong. Please try again.');
     }finally{
       changingPassword = false;
     }
   }
+
+  async function cancelPasswordChange(){
+    resetChangePasswordForm();
+    try{ await postPassword({ action: 'cancel' }); }catch(e){ /* nothing was changed anyway */ }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const box = document.getElementById('cp-code');
+    if(box){
+      box.addEventListener('input', () => { box.value = box.value.replace(/\D/g, '').slice(0, 6); });
+      box.addEventListener('keydown', e => { if(e.key === 'Enter') verifyPasswordCode(); });
+    }
+  });
 
   // ============ SERVER DATA: TRIPS & SAVED DESTINATIONS ============
   // Stored in the database (see core/views.py), so they follow the user to any device.
