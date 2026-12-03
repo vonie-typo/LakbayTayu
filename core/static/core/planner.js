@@ -1,4 +1,4 @@
-/* LakbayTayu trip planner: traveler profile, itinerary, map & route, bookings, budget.
+/* LakbayTayu PH trip planner: traveler profile, itinerary, map & route, bookings, budget.
    Loaded after script.js, so it can use apiFetch, showScreen, escapeHtml, DEST, TRIPS, etc.
    All data lives on the server (see core/views.py); every change returns the whole trip again. */
 
@@ -653,19 +653,78 @@ function drawBookingForm(){
   setVal('b-cost', b ? b.cost : '');
   setVal('b-url', b ? b.url : '');
   setVal('b-notes', b ? b.notes : '');
-  document.getElementById('b-kind').addEventListener('change', drawHotelSuggestions);
-  drawHotelSuggestions();
+  document.getElementById('b-kind').addEventListener('change', drawBookingSuggestions);
+  drawBookingSuggestions();
 }
 
-// Hotel bookings suggest the hotels near the trip's destination (the same list as the destination page:
-// Foursquare or OpenStreetMap, cached on the server). Tapping one fills in the title and, if empty, the notes.
+// ------------------------------------------------------------------ typical costs (estimates from core/costs.py)
+// Each destination carries typical price ranges in pesos. They pre-fill bookings and the budget, always labelled
+// as estimates: LakbayTayu PH does not book or quote real prices.
+function destCosts(){
+  const k = TRIP && TRIP.trip.destination_key;
+  return k && DEST[k] && DEST[k].costs && DEST[k].costs.hotel ? DEST[k].costs : null;
+}
+function tripNights(){ return Math.max(1, tripDays().length - 1); }
+function midPrice(lo, hi){ return Math.round((Number(lo) + Number(hi)) / 2 / 50) * 50 || Number(lo); }
+function priceRange(lo, hi){ return Number(lo) === Number(hi) ? money(lo) : money(lo) + '–' + money(hi); }
+// what one cost item adds up to for this trip: per person x travelers, per day x days, otherwise once
+function itemTotal(it, travelers, days){
+  const m = midPrice(it.low, it.high);
+  if(it.unit.startsWith('per person')) return m * travelers;
+  if(it.unit === 'per day') return m * days;
+  return m;
+}
+// which typical prices fit each booking type
+const KIND_ITEMS = {
+  flight: it => it.category === 'transport' && it.unit === 'per person one way',
+  car: it => it.category === 'transport' && it.unit !== 'per person one way',
+  tour: it => it.category === 'activities',
+};
+// a hotel's likely price band: 4-5 stars upscale, 3 stars or a resort mid-range, hostels and guest houses budget,
+// other hotels budget to the low end of mid-range
+function hotelBand(h, c){
+  const type = (h.category || '').toLowerCase();
+  if((h.stars || 0) >= 4) return { label: 'upscale', range: c.hotel.upscale };
+  if((h.stars || 0) === 3 || /resort/.test(type)) return { label: 'mid-range', range: c.hotel.mid };
+  if(/hostel|guest|motel|apartment|inn|lodge|pension|dorm/.test(type + ' ' + (h.name || '').toLowerCase()))
+    return { label: 'budget', range: c.hotel.budget };
+  return { label: 'budget to mid-range', range: [c.hotel.budget[0], c.hotel.mid[0]] };
+}
+// booking sites' home pages are not the hotel's own site, so those get the search link instead
+const BOOKING_SITES = /(^|\.)(booking|agoda|airbnb|expedia|tripadvisor|traveloka|trivago|hotels|facebook)\.com$/i;
+function hotelLink(h){
+  let own = !!h.website;
+  try{
+    const u = new URL(h.website);
+    if(BOOKING_SITES.test(u.hostname) && (u.pathname === '/' || u.pathname === '')) own = false;
+  }catch(e){ own = false; }
+  if(own) return { href: h.website, text: 'Website' };
+  const q = encodeURIComponent(`${h.name} ${TRIP.trip.destination} Philippines hotel`);
+  return { href: 'https://www.google.com/search?q=' + q, text: 'Find online' };
+}
+
+// Bookings suggest what fits the chosen type: hotels near the destination (with website and nightly price), or the
+// destination's typical flight, transport and tour prices. Tapping one fills in the booking.
 const NEARBY_CACHE = {};
 
-async function drawHotelSuggestions(){
+async function drawBookingSuggestions(){
   const box = document.getElementById('b-suggest');
   if(!box) return;
   const key = TRIP && TRIP.trip.destination_key;
-  if(getVal('b-kind') !== 'hotel' || !key){ box.innerHTML = ''; return; }
+  const kind = getVal('b-kind');
+  const c = destCosts();
+  if(!key){ box.innerHTML = ''; return; }
+
+  if(kind !== 'hotel'){
+    const items = c ? c.items.map((it, i) => ({ it, i })).filter(x => KIND_ITEMS[kind] && KIND_ITEMS[kind](x.it)) : [];
+    box.innerHTML = items.length ? `
+      <p class="b-suggest-title">Typical prices for ${escapeHtml(TRIP.trip.destination)} <span>Estimates; tap one to fill in the title and cost</span></p>
+      <div class="b-suggest-list">${items.map(({ it, i }) => `
+        <div class="b-suggest-item"><button type="button" class="b-pick" onclick="pickCostItem(${i})">
+          <b>${escapeHtml(it.label)}</b><span>${priceRange(it.low, it.high)} ${escapeHtml(it.unit)}</span></button></div>`).join('')}</div>` : '';
+    return;
+  }
+
   if(!NEARBY_CACHE[key]){
     box.innerHTML = '<p class="b-suggest-note">Looking for hotels near ' + escapeHtml(TRIP.trip.destination) + '…</p>';
     try{
@@ -680,24 +739,96 @@ async function drawHotelSuggestions(){
   const { hotels, rated } = NEARBY_CACHE[key];
   if(!hotels.length){ box.innerHTML = ''; return; }
   box.innerHTML = `
-    <p class="b-suggest-title">${rated ? 'Top rated hotels' : 'Hotels'} near ${escapeHtml(TRIP.trip.destination)} <span>Tap one to fill in the title</span></p>
+    <p class="b-suggest-title">${rated ? 'Top rated hotels' : 'Hotels'} near ${escapeHtml(TRIP.trip.destination)} <span>Tap one to fill in the booking; prices are estimates</span></p>
     <div class="b-suggest-list">${hotels.map((h, i) => {
       const meta = [h.category, typeof h.distance === 'number' ? (h.distance < 1000 ? Math.round(h.distance / 10) * 10 + ' m' : (h.distance / 1000).toFixed(1) + ' km') : '']
         .filter(Boolean).join(' · ');
       const stars = h.rating != null ? `★ ${Number(h.rating).toFixed(1)}` : (h.stars ? '★'.repeat(Math.min(5, h.stars)) : '');
-      return `<button type="button" class="b-suggest-item${getVal('b-title') === h.name ? ' picked' : ''}" onclick="pickHotelSuggestion(${i})">
-        <b>${escapeHtml(h.name)}</b><span>${escapeHtml(meta)}</span>${stars ? `<em>${stars}</em>` : ''}</button>`;
+      const band = c ? hotelBand(h, c) : null;
+      const link = hotelLink(h);
+      return `<div class="b-suggest-item${getVal('b-title') === h.name ? ' picked' : ''}">
+        <button type="button" class="b-pick" onclick="pickHotelSuggestion(${i})">
+          <b>${escapeHtml(h.name)}</b><span>${escapeHtml(meta)}</span>${stars ? `<em>${stars}</em>` : ''}
+          ${band ? `<strong class="b-price">≈ ${priceRange(band.range[0], band.range[1])} / night</strong>` : ''}
+        </button>
+        <a class="b-link" href="${escapeAttr(link.href)}" target="_blank" rel="noopener noreferrer">${link.text} &#8599;</a>
+      </div>`;
     }).join('')}</div>`;
 }
+// kept for older calls
+const drawHotelSuggestions = drawBookingSuggestions;
 
 function pickHotelSuggestion(i){
   const key = TRIP && TRIP.trip.destination_key;
   const h = key && NEARBY_CACHE[key] && NEARBY_CACHE[key].hotels[i];
   if(!h) return;
   setVal('b-title', h.name);
-  if(!getVal('b-notes') && h.address) setVal('b-notes', h.address);
+  if(hotelLink(h).text === 'Website') setVal('b-url', h.website);
+  const c = destCosts();
+  const nights = tripNights();
+  const notes = [h.address];
+  if(c){
+    const nightly = midPrice(...hotelBand(h, c).range);
+    if(!getVal('b-cost')) setVal('b-cost', nightly * nights);
+    notes.push(`About ${money(nightly)} a night x ${nights} night${nights === 1 ? '' : 's'} (estimate; check the hotel)`);
+  }
+  if(!getVal('b-notes')) setVal('b-notes', notes.filter(Boolean).join(' · '));
+  if(!getVal('b-edate')) setVal('b-edate', TRIP.trip.end);
   document.querySelectorAll('.b-suggest-item').forEach((el, n) => el.classList.toggle('picked', n === i));
   document.getElementById('b-conf').focus();
+}
+
+function pickCostItem(idx){
+  const c = destCosts();
+  const it = c && c.items[idx];
+  if(!it) return;
+  const t = TRIP.trip;
+  setVal('b-title', it.label);
+  setVal('b-cost', itemTotal(it, Math.max(1, t.travelers || 1), tripDays().length));
+  setVal('b-notes', `Typical price ${priceRange(it.low, it.high)} ${it.unit} (estimate; check the provider)`);
+  document.querySelectorAll('.b-suggest-item').forEach(el => {
+    const b = el.querySelector('b');
+    el.classList.toggle('picked', !!b && b.textContent === it.label);
+  });
+  document.getElementById('b-conf').focus();
+}
+
+// Budget: add the destination's typical costs for this trip as estimated expenses in one step.
+async function addEstimatedCosts(){
+  const c = destCosts();
+  if(!c) return;
+  const t = TRIP.trip;
+  const travelers = Math.max(1, t.travelers || 1), days = tripDays().length, nights = tripNights();
+  const rooms = Math.ceil(travelers / 2);
+  const list = [];
+  list.push({ category: 'lodging', estimated: midPrice(...c.hotel.mid) * nights * rooms,
+              description: `Hotel, mid-range, ${nights} night${nights === 1 ? '' : 's'}${rooms > 1 ? ', ' + rooms + ' rooms' : ''} (estimate)` });
+  list.push({ category: 'food', estimated: midPrice(...c.food) * travelers * days,
+              description: `Meals for ${travelers}, ${days} day${days === 1 ? '' : 's'} (estimate)` });
+  const there = c.items.find(KIND_ITEMS.flight);
+  if(there) list.push({ category: 'transport', estimated: midPrice(there.low, there.high) * travelers * 2,
+                        description: `${there.label}, round trip (estimate)` });
+  const around = c.items.find(KIND_ITEMS.car);
+  if(around) list.push({ category: 'transport',
+                         estimated: around.unit === 'per ride' ? midPrice(around.low, around.high) * 2 * days : itemTotal(around, travelers, days),
+                         description: `${around.label} (estimate)` });
+  c.items.filter(KIND_ITEMS.tour).slice(0, 2).forEach(it =>
+    list.push({ category: 'activities', estimated: itemTotal(it, travelers, days), description: `${it.label} (estimate)` }));
+  const fees = c.items.filter(it => it.category === 'other');
+  if(fees.length) list.push({ category: 'other', estimated: fees.reduce((sum, it) => sum + itemTotal(it, travelers, days), 0),
+                              description: 'Entrance and environmental fees (estimate)' });
+  const total = list.reduce((sum, e) => sum + e.estimated, 0);
+  const again = TRIP.expenses.some(e => /\(estimate\)$/.test(e.description));
+  if(!confirm(`${again ? 'Estimated costs were already added to this trip. Add them again?\n\n' : ''}` +
+              `Add ${list.length} estimated expenses for ${t.destination}: about ${money(total)} for ${travelers} ` +
+              `traveler${travelers === 1 ? '' : 's'} and ${days} day${days === 1 ? '' : 's'}?\n\n` +
+              'These are typical prices, not quotes. Edit them as you book.')) return;
+  try{
+    for(const e of list) await apiFetch(TRIPS_URL + Number(t.id) + '/expenses/', 'POST', e);
+    TRIP = await apiFetch(TRIPS_URL + Number(t.id) + '/', 'GET');
+    loadTrips();
+    renderTrip();
+  }catch(e){ handleApiError(e); }
 }
 
 async function saveBooking(){
@@ -772,7 +903,7 @@ function renderBudget(){
     <div class="legend-line"><span class="lg est"></span> Estimated <span class="lg act"></span> Actual</div>
     ${cats}
 
-    <div class="day-head"><h4>Expenses</h4><button class="mini-btn" onclick="showExpenseForm(null)">+ Add expense</button></div>
+    <div class="day-head"><h4>Expenses</h4><span class="head-btns">${destCosts() ? '<button class="mini-btn ghost" onclick="addEstimatedCosts()">Add estimated costs</button>' : ''}<button class="mini-btn" onclick="showExpenseForm(null)">+ Add expense</button></span></div>
     <div id="expense-form-slot"></div>
     ${expenses || '<p class="empty-note" style="padding:6px 0 14px;">No expenses yet. Add an estimate now and the real amount once you pay.</p>'}
 

@@ -1455,3 +1455,38 @@
 #phoneApp.light-mode .spot-main span{ color:#5b6b56; }
 #phoneApp.light-mode .spot-main h5 em{ color:#2f7d4f; background:#e3f0d8; }
 #phoneApp.light-mode .spot-map{ color:#2f7d4f; border-color:#d8d2ba; }
+
+/* ---------- typical costs (destination page) ---------- */
+.cost-box{ display:flex; flex-direction:column; gap:10px; }
+.cost-group{ background:var(--card-dark); border:1px solid var(--card-edge); border-radius:12px; padding:10px 14px; }
+.cost-group h6{ color:var(--lime-soft); font-size:11.5px; font-weight:700; margin-bottom:6px; }
+.cost-row{ display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:12px; padding:5px 0; border-top:1px solid var(--card-edge); }
+.cost-group h6 + .cost-row{ border-top:0; }
+.cost-row span{ color:#fff; font-size:12.5px; }
+.cost-row b{ color:#ffb07f; font-size:12.5px; text-align:right; white-space:nowrap; }
+.cost-row em{ grid-column:1 / -1; font-style:normal; color:var(--muted); font-size:10.5px; }
+.cost-note{ color:var(--muted); font-size:11px; line-height:1.5; }
+@media (min-width:900px){
+  .cost-row span, .cost-row b{ font-size:14px; }
+  .cost-row em{ font-size:12px; }
+  .cost-group h6{ font-size:12.5px; }
+}
+#phoneApp.light-mode .cost-group{ background:#fff; border-color:#eae4d2; }
+#phoneApp.light-mode .cost-row span{ color:#1f2a1f; }
+#phoneApp.light-mode .cost-row b{ color:#b4501c; }
+#phoneApp.light-mode .cost-group h6{ color:#2f7d4f; }
+
+/* ---------- booking suggestions: pick area + website link + price ---------- */
+.b-suggest-item{ display:flex; flex-direction:column; gap:6px; padding:0; overflow:hidden; }
+.b-pick{ display:flex; flex-direction:column; gap:2px; text-align:left; background:transparent; border:0; color:inherit; font:inherit; cursor:pointer; padding:9px 12px 0; }
+.b-pick b{ font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.b-pick span{ font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.b-pick em{ font-style:normal; font-size:11px; color:#f0b45c; }
+.b-price{ font-size:11.5px; color:#ffb07f; font-weight:700; }
+.b-link{ font-size:11px; font-weight:700; color:var(--lime-soft); text-decoration:none; padding:0 12px 9px; }
+.b-link:hover{ text-decoration:underline; }
+.b-suggest-item > .b-pick:only-child{ padding-bottom:9px; }
+.head-btns{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.mini-btn.ghost{ background:transparent; border:1px solid var(--lime-soft); color:var(--lime-soft); }
+#phoneApp.light-mode .b-price{ color:#b4501c; }
+#phoneApp.light-mode .b-link{ color:#2f7d4f; }

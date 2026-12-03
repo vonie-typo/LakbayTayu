@@ -144,6 +144,7 @@ def _parse_places(payload):
             'address': loc.get('formatted_address') or loc.get('address') or '',
             'category': (cats[0].get('name') if cats and isinstance(cats[0], dict) else '') or '',
             'distance': r.get('distance'),
+            'website': r.get('website') or '',
         })
     return out
 
@@ -154,7 +155,7 @@ def _fsq_search(lat, lng, query, radius, limit, with_rating):
         'radius': radius,
         'query': query,
         'limit': limit,
-        'fields': 'fsq_place_id,name,location,categories,distance' + (',rating' if with_rating else ''),
+        'fields': 'fsq_place_id,name,location,categories,distance,website' + (',rating' if with_rating else ''),
     }
     if with_rating:
         params['sort'] = 'RATING'
@@ -250,6 +251,8 @@ def _parse_osm(rows, lat, lng, kind):
             'name': name, 'rating': None, 'stars': stars, 'category': category,
             'address': ', '.join(part for part in parts if part),
             'distance': dist,
+            'website': next((w for w in (tags.get('website'), tags.get('contact:website'), tags.get('url'))
+                             if w and w.startswith(('http://', 'https://'))), ''),
             'score': sum(1 for t in OSM_DETAIL_TAGS if tags.get(t)) + float(row.get('importance') or 0) * 10,
         })
     # best-documented places first (website, phone, hours, cuisine...), then the closest
@@ -283,7 +286,7 @@ def fetch_osm_places(lat, lng, kind, limit=5):
 
 def get_place_info(dest):
     """Wikipedia summary + top restaurants + top hotels for a destination dict, cached."""
-    key = f'place-info-v3:{dest["key"]}'
+    key = f'place-info-v4:{dest["key"]}'
     fresh = cache.get(key)
     if fresh is not None:
         return fresh

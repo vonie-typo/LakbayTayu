@@ -1282,8 +1282,8 @@ class PreloadPlacesTests(TestCase):
             first = m.call_count
             call_command('preload_places', stdout=io.StringIO())               # already cached: no new calls
             self.assertEqual(m.call_count, first)
-        self.assertIsNotNone(cache.get('place-info-v3:boracay'))
-        self.assertIsNone(cache.get('place-info-v3:cebu'))
+        self.assertIsNotNone(cache.get('place-info-v4:boracay'))
+        self.assertIsNone(cache.get('place-info-v4:cebu'))
 
 
 class LoginSwitchTests(TestCase):
@@ -1405,3 +1405,53 @@ class SystemNameTests(TestCase):
         self.assertContains(self.client.get(reverse('login')), 'LakbayTayu PH')
         self.assertContains(self.client.get(reverse('login')), '<title>Login · LakbayTayu PH</title>')
         self.assertContains(self.client.get(reverse('admin_login')), 'Admin login · LakbayTayu PH')
+
+
+class TypicalCostTests(TestCase):
+    """Every destination has typical costs (estimates) for hotels, food, transport, tours and fees (migration 0008)."""
+
+    def test_every_destination_has_sensible_costs(self):
+        from .costs import COSTS
+        for dest in Destination.objects.all():
+            c = dest.costs
+            self.assertEqual(c, COSTS[dest.key])
+            b, m, u = c['hotel']['budget'], c['hotel']['mid'], c['hotel']['upscale']
+            self.assertTrue(0 < b[0] <= b[1] < m[1] < u[1], dest.key)            # budget < mid-range < upscale
+            self.assertLessEqual(c['food'][0], c['food'][1])
+            cats = {it['category'] for it in c['items']}
+            self.assertIn('transport', cats, dest.key)
+            self.assertIn('activities', cats, dest.key)
+            for it in c['items']:
+                self.assertLessEqual(it['low'], it['high'], (dest.key, it['label']))
+                self.assertTrue(it['unit'].startswith('per '), (dest.key, it['label']))
+
+    def test_costs_reach_the_app_page(self):
+        user = User.objects.create_user('ana@example.com', 'ana@example.com', PASSWORD)
+        self.client.force_login(user)
+        response = self.client.get(reverse('home'))
+        boracay = [d for d in response.context['destinations'] if d['key'] == 'boracay'][0]
+        self.assertIn('mid', boracay['costs']['hotel'])
+        self.assertContains(response, 'id="detail-costs"')
+
+    def test_estimated_expense_is_saved_like_any_expense(self):
+        user = User.objects.create_user('ana@example.com', 'ana@example.com', PASSWORD)
+        self.client.force_login(user)
+        today = timezone.localdate()
+        trip = Trip.objects.create(user=user, name='Boracay', destination='Boracay', destination_key='boracay',
+                                   start_date=today, end_date=today + timedelta(days=3), travelers=2)
+        response = self.client.post(f'/api/trips/{trip.pk}/expenses/', data=json.dumps(
+            {'category': 'lodging', 'description': 'Hotel, mid-range, 3 nights (estimate)', 'estimated': 14250}),
+            content_type='application/json')
+        self.assertEqual(response.status_code, 201 if response.status_code == 201 else 200)
+        self.assertEqual(trip.expenses.get().description, 'Hotel, mid-range, 3 nights (estimate)')
+
+
+class HotelWebsiteTests(TestCase):
+    def test_openstreetmap_hotel_website_is_kept(self):
+        rows = [{'name': 'Shore Inn', 'type': 'hotel', 'lat': '11.97', 'lon': '121.92',
+                 'extratags': {'website': 'https://shoreinn.example', 'stars': '3'}, 'address': {}},
+                {'name': 'No Site Lodge', 'type': 'hotel', 'lat': '11.97', 'lon': '121.92',
+                 'extratags': {'website': 'shoreinn.example'}, 'address': {}}]
+        out = {r['name']: r for r in places_service._parse_osm(rows, 11.9674, 121.9248, 'hotel')}
+        self.assertEqual(out['Shore Inn']['website'], 'https://shoreinn.example')
+        self.assertEqual(out['No Site Lodge']['website'], '')                  # not a full web address: no link

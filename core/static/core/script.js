@@ -497,7 +497,7 @@ const NAV_TABS = ['home','places','tips','profile'];
   // Destination content comes from core/destinations.py (one source of truth).
   const DEST = {};
   JSON.parse(document.getElementById('dest-data').textContent).forEach(d => {
-    DEST[d.key] = { wiki: d.wiki, imgs: d.imgs || [], key: d.key, name: d.name, place: d.place, cat: d.category, lat: d.lat, lng: d.lng, loc: d.place + '\nPhilippines', img: d.img, about: d.about, chips: d.chips, tips: d.tips, spots: d.spots || [] };
+    DEST[d.key] = { wiki: d.wiki, imgs: d.imgs || [], key: d.key, name: d.name, place: d.place, cat: d.category, lat: d.lat, lng: d.lng, loc: d.place + '\nPhilippines', img: d.img, about: d.about, chips: d.chips, tips: d.tips, spots: d.spots || [], costs: d.costs || {} };
   });
 
   function openDetail(key){
@@ -512,6 +512,7 @@ const NAV_TABS = ['home','places','tips','profile'];
     document.getElementById('detail-chips').innerHTML = d.chips.map(c=>`<span class="chip">${escapeHtml(c)}</span>`).join('');
     document.getElementById('detail-tips-text').textContent = d.tips;
     renderDetailSpots(d);
+    renderDetailCosts(d);
     currentDetailKey = key;
     updateSaveButton();
     loadLiveInfo(key);
@@ -537,6 +538,37 @@ const NAV_TABS = ['home','places','tips','profile'];
         <div class="spot-main"><h5>${escapeHtml(sp.name)} <em>${escapeHtml(sp.kind || '')}</em></h5><span>${escapeHtml(sp.note || '')}</span></div>
         <a class="spot-map" href="${spotMapLink(sp)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeHtml(sp.name)} on the map">Map</a>
       </div>`).join('');
+  }
+
+  // Typical costs of a destination (estimates in pesos, core/costs.py)
+  function pesoRange(lo, hi){
+    const f = n => '₱' + Number(n).toLocaleString('en-PH');
+    return Number(lo) === Number(hi) ? f(lo) : f(lo) + '–' + f(hi);
+  }
+
+  function renderDetailCosts(d){
+    const label = document.getElementById('detail-costs-label');
+    const box = document.getElementById('detail-costs');
+    if(!box) return;
+    const c = d.costs || {};
+    if(!c.hotel){ label.style.display = box.style.display = 'none'; return; }
+    label.style.display = box.style.display = '';
+    const row = (name, value, unit) => `<div class="cost-row"><span>${escapeHtml(name)}</span><b>${value}</b><em>${escapeHtml(unit)}</em></div>`;
+    const group = (title, cat) => {
+      const items = (c.items || []).filter(it => it.category === cat);
+      return items.length ? `<div class="cost-group"><h6>${title}</h6>${items.map(it => row(it.label, pesoRange(it.low, it.high), it.unit)).join('')}</div>` : '';
+    };
+    box.innerHTML = `
+      <div class="cost-group"><h6>Hotels, per room per night</h6>
+        ${row('Budget', pesoRange(...c.hotel.budget), 'per night')}
+        ${row('Mid-range', pesoRange(...c.hotel.mid), 'per night')}
+        ${row('Upscale', pesoRange(...c.hotel.upscale), 'per night')}
+        ${row('Food', pesoRange(...c.food), 'per person per day')}
+      </div>
+      ${group('Getting there and around', 'transport')}
+      ${group('Tours and activities', 'activities')}
+      ${group('Fees', 'other')}
+      <p class="cost-note">Typical prices to help you budget, not quotes. Check the current price with the airline, hotel or tour operator.</p>`;
   }
 
   // ============ LIVE INFO (Wikipedia + Foursquare, via our server) ============

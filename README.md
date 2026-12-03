@@ -1,4 +1,4 @@
-# LakbayTayu
+# LakbayTayu PH
 
 A mobile-style travel app for discovering destinations in the Philippines, built with Django.
 
@@ -15,6 +15,12 @@ A mobile-style travel app for discovering destinations in the Philippines, built
   - **Bookings hub**: flights, hotels, car rentals and tours with confirmation numbers, check-in/out times, cost, and booking links.
     A new hotel booking suggests the hotels near the trip's destination; tapping one fills in its name and address
   - **Budget & expenses**: estimated vs actual, category breakdown, budget limit, and group splitting with a "settle up" summary
+- **Popular tourist spots:** every destination lists 5 to 6 famous spots with a map link; the itinerary's Add activity
+  form suggests them and fills in the activity and its map place
+- **Typical costs (estimates):** each destination shows hotel prices by level, food per day, transport, tours and fees.
+  Hotel suggestions in Bookings show a nightly price and a link to the hotel's website (or an online search);
+  flight, transport and tour bookings suggest typical prices; Budget has **Add estimated costs** for the whole trip.
+  These are typical ranges, not live prices
 - Trip history and a packing checklist. Trips become **Completed** automatically the day after their end date; a trip in progress can be finished with **End trip early** (end date becomes today, labelled "Ended early")
 - **Trip reminders in the app:** every upcoming trip shows a countdown ("Starts in 3 days", "Day 2 of 5"), and during
   the 7 days before a trip a reminder banner appears on Home with View trip and Packing list buttons. It can be hidden
@@ -128,7 +134,7 @@ its password anywhere else.
 
 - **Log in** with your email and password. Create an account on the Sign Up page.
 - **Admin panel:** http://127.0.0.1:8000/admin/ (log in with the superuser account).
-- **Forgot password:** enter your email on the Forgot password page and LakbayTayu emails you a reset link.
+- **Forgot password:** enter your email on the Forgot password page and LakbayTayu PH emails you a reset link.
   - **Real email through Gmail:** copy `.env.example` to `.env` and fill in `GMAIL_ADDRESS` (the Gmail account that
     sends the emails) and `GMAIL_APP_PASSWORD`. The app password is a 16-letter code from Google, not your normal
     Gmail password: turn on 2-Step Verification on that Google account, then create one at

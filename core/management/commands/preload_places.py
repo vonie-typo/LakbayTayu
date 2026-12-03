@@ -22,7 +22,7 @@ RETRY_WAIT = 60         # seconds to wait before trying the incomplete ones agai
 
 
 def _key(dest):
-    return f'place-info-v3:{dest["key"]}'
+    return f'place-info-v4:{dest["key"]}'
 
 
 def _complete(info, dest):
