@@ -1893,3 +1893,13 @@ class PrintItineraryTests(TestCase):
             page = self.client.get(reverse('trip_print', args=[self.trip.pk])).content.decode()
         self.assertIn('Mostly sunny, 25–31°C', page)
         self.assertIn('Storm-strength winds', page)
+
+
+class NearbyPlacesMapLinkTests(TestCase):
+    def test_restaurants_and_hotels_open_in_google_maps(self):
+        js = (Path(__file__).parent / 'static' / 'core' / 'script.js').read_text(encoding='utf8')
+        body = js[js.index('function renderPlaceList'):js.index('async function loadLiveInfo')]
+        self.assertIn('<a class="place-item" href=', body)
+        self.assertIn('target="_blank" rel="noopener"', body)
+        self.assertIn('https://www.google.com/maps/search/?api=1&query=', body)
+        self.assertIn('encodeURIComponent(query)', body)

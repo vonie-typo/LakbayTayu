@@ -693,8 +693,17 @@ const NAV_TABS = ['home','places','tips','profile'];
       else if(p.stars) badge = `<span class="rating" title="${Number(p.stars)}-star hotel">${'★'.repeat(Math.min(5, Number(p.stars)))}</span>`;
       const meta = [p.category, p.address].filter(Boolean).map(escapeHtml).join(' · ');
       const dist = formatDistance(p.distance);
-      return `<div class="place-item"><div class="pi-main"><h5>${escapeHtml(p.name)}</h5><span>${meta}</span>${dist ? `<span class="pi-dist">${dist}</span>` : ''}</div>${badge}</div>`;
+      const url = placeMapUrl(p);
+      return `<a class="place-item" href="${escapeHtml(url)}" target="_blank" rel="noopener" aria-label="Open ${escapeHtml(p.name)} in Google Maps"><div class="pi-main"><h5>${escapeHtml(p.name)}</h5><span>${meta}</span>${dist ? `<span class="pi-dist">${dist}</span>` : ''}</div>${badge}<span class="pi-map" aria-hidden="true">Map &#8599;</span></a>`;
     }).join('');
+  }
+
+  // Google Maps search for the place by name and address (or the destination), which opens its listing
+  function placeMapUrl(p){
+    const dest = DEST[currentDetailKey];
+    const where = p.address || (dest ? dest.name + ', ' + dest.place : '');
+    const query = [p.name, where, 'Philippines'].filter(Boolean).join(', ');
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
   }
 
   async function loadLiveInfo(key){

@@ -1627,3 +1627,11 @@
 .typhoon-alert .ta-links{ display:flex; gap:14px; flex-wrap:wrap; }
 .typhoon-alert a{ color:#ffd9cf; font-weight:700; }
 @media (min-width:900px){ #phoneApp #trip-alerts{ padding-left:0; padding-right:0; } }
+
+/* nearby restaurants and hotels open in Google Maps */
+a.place-item{ text-decoration:none; color:inherit; cursor:pointer; transition:border-color .15s, background .15s; }
+a.place-item:hover{ border-color:var(--lime-soft); }
+a.place-item:focus-visible{ outline:2px solid var(--lime-soft); outline-offset:2px; }
+.place-item .pi-map{ flex-shrink:0; display:inline-block; color:var(--lime-soft); font-size:11px; font-weight:700; white-space:nowrap; }
+#phoneApp.light-mode .place-item .pi-map{ color:#2f7d4f; }
+#phoneApp.light-mode a.place-item:hover{ border-color:#8fd14f; }
