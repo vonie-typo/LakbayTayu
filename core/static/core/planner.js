@@ -200,8 +200,11 @@ async function openTrip(id, isNew){
   FORM = null; formPlace = null; placeResults = [];
   mapDay = 'all'; mapMode = 'driving';
   if(isNew === true) screenHistory = screenHistory.filter(n => n !== 'plan-trip');
+  WEATHER = null;
   showScreen('trip');
   renderTrip();
+  loadWeather();
+  loadCyclones();
 }
 
 function renderTrip(){
@@ -219,8 +222,11 @@ function renderTrip(){
   if(t.ended_early) chips.push('<span class="chip ended">Ended early</span>');
   // "End trip early" only while the trip is in progress (it has started and is not completed yet)
   const inProgress = t.status === 'upcoming' && t.start <= isoDate(new Date());
+  const printUrl = TRIP_PRINT_URL.replace('/0/', '/' + t.id + '/');
   document.getElementById('trip-header').innerHTML = `<div class="chip-row trip-head-chips">${chips.join('')}${
-    inProgress ? '<button class="end-trip-btn" onclick="endTripEarly()">End trip early</button>' : ''}</div>`;
+    inProgress ? '<button class="end-trip-btn" onclick="endTripEarly()">End trip early</button>' : ''}<a class="print-trip-btn" href="${printUrl}" target="_blank" rel="noopener">&#128424; Print itinerary</a></div>
+    <div id="trip-alerts"></div>`;
+  paintCycloneAlert();
 
   document.querySelectorAll('#trip-tabs span').forEach(s => s.classList.toggle('active', s.dataset.tab === tripTab));
   document.querySelectorAll('.trip-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + tripTab));
@@ -269,7 +275,7 @@ function renderItinerary(){
   const pane = document.getElementById('pane-itinerary');
   const days = tripDays();
   const dayChips = days.map((d, idx) =>
-    `<span class="day-chip ${d === selectedDay ? 'active' : ''}" onclick="selectDay('${d}')"><b>Day ${idx + 1}</b>${fmtShort(d)}${itemsFor(d).length ? ' · ' + itemsFor(d).length : ''}</span>`).join('');
+    `<span class="day-chip ${d === selectedDay ? 'active' : ''}" onclick="selectDay('${d}')"><b>Day ${idx + 1}</b>${fmtShort(d)}${itemsFor(d).length ? ' · ' + itemsFor(d).length : ''}<i class="dc-wx" data-day="${d}"></i></span>`).join('');
 
   const items = itemsFor(selectedDay);
   const pace = PROFILE ? PROFILE.pace : 'balanced';
@@ -305,11 +311,116 @@ function renderItinerary(){
   pane.innerHTML = `
     <div class="day-strip">${dayChips}</div>
     <div class="day-head"><h4>${fmtLong(selectedDay)}</h4><button class="mini-btn" onclick="showItemForm(null)">+ Add activity</button></div>
+    <div id="day-weather" aria-live="polite"></div>
     ${hint}
     <div id="item-form-slot"></div>
     ${rows || '<p class="empty-note" style="padding:6px 0 14px;">Nothing planned for this day yet.</p>'}`;
 
+  paintWeather();
   if(FORM && FORM.kind === 'item') drawItemForm();
+}
+
+// ------------------------------------------------------------------ weather forecast (Open-Meteo, through the server)
+let WEATHER = null;          // { tripId, days: {iso: day}, note, season, available, error, loading }
+
+async function loadWeather(){
+  const id = TRIP.trip.id;
+  WEATHER = { tripId: id, loading: true, days: {} };
+  paintWeather();
+  try{
+    const data = await apiFetch(TRIPS_URL + id + '/weather/', 'GET');
+    if(!TRIP || TRIP.trip.id !== id) return;
+    WEATHER = Object.assign({ tripId: id }, data);
+  }catch(e){
+    if(!TRIP || TRIP.trip.id !== id) return;
+    WEATHER = { tripId: id, days: {}, error: true, note: 'The weather forecast could not be loaded right now.' };
+  }
+  paintWeather();
+}
+
+// fills the weather spots of the itinerary without redrawing it (so an open form keeps what was typed)
+function paintWeather(){
+  const box = document.getElementById('day-weather');
+  if(!box || !TRIP) return;
+  const w = WEATHER && WEATHER.tripId === TRIP.trip.id ? WEATHER : null;
+  document.querySelectorAll('.dc-wx').forEach(el => {
+    const day = w && w.days[el.dataset.day];
+    el.textContent = day ? `${day.icon} ${day.max}°` : '';
+    el.title = day ? `${day.text}, ${day.min}–${day.max}°C` : '';
+    el.classList.toggle('alert', !!(day && day.warnings.length));
+  });
+  if(!w || w.loading){ box.innerHTML = '<div class="wx-card wx-quiet">Loading the weather forecast…</div>'; return; }
+  const day = w.days[selectedDay];
+  if(day){
+    const facts = [];
+    if(day.rain_chance !== null) facts.push(`Rain ${day.rain_chance}%`);
+    if(day.rain_mm) facts.push(`${day.rain_mm} mm`);
+    if(day.wind !== null) facts.push(`Wind ${day.wind} km/h`);
+    box.innerHTML = `
+      <div class="wx-card${day.warnings.length ? ' has-alert' : ''}">
+        <span class="wx-icon" aria-hidden="true">${day.icon}</span>
+        <div class="wx-main">
+          <b>${escapeHtml(day.text)} · ${day.min}–${day.max}°C</b>
+          <span>${facts.join(' · ')}</span>
+        </div>
+      </div>
+      ${day.warnings.map(x => `<p class="wx-warn ${x.level}">${x.level === 'storm' ? '&#9888;&#65039;' : '&#9748;'} ${escapeHtml(x.text)}</p>`).join('')}`;
+    return;
+  }
+  const lines = [];
+  if(w.note) lines.push(escapeHtml(w.note));
+  if(w.season && !w.error && TRIP.trip.status !== 'completed') lines.push(escapeHtml(w.season));
+  box.innerHTML = lines.length ? `<div class="wx-card wx-quiet"><span class="wx-icon" aria-hidden="true">&#127780;&#65039;</span><div class="wx-main"><span>${lines.join('<br>')}</span></div></div>` : '';
+}
+
+// ------------------------------------------------------------------ typhoon alerts (GDACS, read straight from the browser)
+// PythonAnywhere cannot reach GDACS, but GDACS allows browsers to read it, so the page asks it directly.
+const CYCLONE_URL = 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC';
+const PAR_BOX = { latMin: 4, latMax: 25, lngMin: 114, lngMax: 135 };   // about PAGASA's area of responsibility
+let CYCLONES = null;           // [] = none active; null = not loaded (or could not be loaded)
+let cyclonesAt = 0;
+
+function cycloneNearPhilippines(f){
+  const p = f.properties || {};
+  const ended = Date.parse((p.todate || '') + 'Z');
+  const active = p.iscurrent === 'true' || p.iscurrent === true || (ended && Date.now() - ended < 36 * 3600 * 1000);
+  if(!active) return false;
+  const [lng, lat] = (f.geometry && f.geometry.coordinates) || [];
+  const inBox = lat >= PAR_BOX.latMin && lat <= PAR_BOX.latMax && lng >= PAR_BOX.lngMin && lng <= PAR_BOX.lngMax;
+  const hitsPH = (p.affectedcountries || []).some(c => c.iso3 === 'PHL');
+  return inBox || hitsPH;
+}
+
+async function loadCyclones(){
+  if(CYCLONES && Date.now() - cyclonesAt < 30 * 60 * 1000){ paintCycloneAlert(); return; }
+  try{
+    const res = await fetch(CYCLONE_URL, { credentials: 'omit', headers: { 'Accept': 'application/json' } });
+    if(!res.ok) throw new Error('GDACS ' + res.status);
+    const data = await res.json();
+    CYCLONES = (data.features || []).filter(cycloneNearPhilippines).map(f => ({
+      name: (f.properties.eventname || f.properties.name || 'Tropical cyclone').replace(/-\d+$/, ''),
+      level: f.properties.alertlevel || '',
+      wind: (f.properties.severitydata || {}).severitytext || '',
+      report: (f.properties.url || {}).report || 'https://www.gdacs.org/',
+    }));
+    cyclonesAt = Date.now();
+  }catch(e){
+    CYCLONES = null;            // no alert box when GDACS cannot be reached; the forecast still warns about storm winds
+  }
+  paintCycloneAlert();
+}
+
+function paintCycloneAlert(){
+  const box = document.getElementById('trip-alerts');
+  if(!box || !TRIP) return;
+  if(!CYCLONES || !CYCLONES.length || TRIP.trip.status === 'completed'){ box.innerHTML = ''; return; }
+  box.innerHTML = CYCLONES.map(c => `
+    <div class="typhoon-alert" role="alert">
+      <b>&#127744; Typhoon alert: ${escapeHtml(c.name)} is in or near the Philippines</b>
+      <span>${c.wind ? escapeHtml(c.wind) + '. ' : ''}Check PAGASA for wind signals in ${escapeHtml(TRIP.trip.destination)} before you travel; ferries and flights may be cancelled.</span>
+      <span class="ta-links"><a href="https://www.pagasa.dost.gov.ph/tropical-cyclone/severe-weather-bulletin" target="_blank" rel="noopener">PAGASA bulletin &#8599;</a>
+      <a href="${escapeAttr(c.report)}" target="_blank" rel="noopener">GDACS report &#8599;</a></span>
+    </div>`).join('');
 }
 
 function showItemForm(id){
@@ -597,8 +708,161 @@ function renderBookings(){
   pane.innerHTML = `
     <div class="day-head"><h4>Bookings &amp; reservations</h4><button class="mini-btn" onclick="showBookingForm(null)">+ Add</button></div>
     <div id="booking-form-slot"></div>
-    ${rows || '<p class="empty-note" style="padding:6px 0 14px;">Add your flights, hotels, car rentals and tours with their confirmation numbers.</p>'}`;
+    ${rows || '<p class="empty-note" style="padding:6px 0 14px;">Add your flights, hotels, vehicle rentals and tours with their confirmation numbers.</p>'}
+    <section class="rent-box" id="rent-box" aria-labelledby="rent-title"></section>`;
   if(FORM && FORM.kind === 'booking') drawBookingForm();
+  drawRentals();
+}
+
+// ------------------------------------------------------------------ vehicle rentals (core/rentals.py)
+// Real rental shops near the destination (OpenStreetMap) with typical prices for the vehicle and the number of
+// hours or days chosen. Prices are estimates: shops do not publish live prices.
+const RENTALS_CACHE = {};
+let RENT = null;                 // { vehicle, unit: 'hours'|'days', amount }
+
+function rentVehicle(){
+  const data = RENTALS_CACHE[TRIP.trip.destination_key];
+  return data && (data.vehicles.find(v => v.key === RENT.vehicle) || data.vehicles[0]);
+}
+// typical total for the chosen time: day rate x days, or hour rate x hours but never more than the day rate
+function rentEstimate(v, unit, n){
+  if(unit === 'days') return { lo: v.day[0] * n, hi: v.day[1] * n, capped: false };
+  const days = Math.ceil(n / 24);
+  const lo = Math.min(v.hour[0] * n, v.day[0] * days), hi = Math.min(v.hour[1] * n, v.day[1] * days);
+  return { lo, hi, capped: lo < v.hour[0] * n || hi < v.hour[1] * n };
+}
+function rentAmountText(unit, n){ return `${n} ${unit === 'days' ? (n === 1 ? 'day' : 'days') : (n === 1 ? 'hour' : 'hours')}`; }
+function fmtDistance(m){
+  if(typeof m !== 'number') return '';
+  return m < 1000 ? Math.round(m / 10) * 10 + ' m away' : (m / 1000).toFixed(1) + ' km away';
+}
+
+async function drawRentals(){
+  const box = document.getElementById('rent-box');
+  const key = TRIP && TRIP.trip.destination_key;
+  if(!box) return;
+  if(!key){ box.innerHTML = ''; return; }
+  if(!RENT || RENT.trip !== TRIP.trip.id){
+    RENT = { trip: TRIP.trip.id, vehicle: 'motorbike', unit: 'days', amount: Math.min(30, tripDays().length) };
+  }
+  if(!RENTALS_CACHE[key]){
+    box.innerHTML = `<div class="day-head"><h4 id="rent-title">Vehicle rentals</h4></div>
+      <p class="b-suggest-note">Looking for rental shops near ${escapeHtml(TRIP.trip.destination)}…</p>`;
+    try{
+      RENTALS_CACHE[key] = await apiFetch(RENTALS_URL.replace('/x/', '/' + encodeURIComponent(key) + '/'), 'GET');
+    }catch(e){
+      box.innerHTML = `<div class="day-head"><h4 id="rent-title">Vehicle rentals</h4></div>
+        <p class="b-suggest-note">Rental shops could not be loaded right now. Please try again later.</p>`;
+      return;
+    }
+    if(!document.getElementById('rent-box') || TRIP.trip.destination_key !== key) return;   // moved on meanwhile
+  }
+  paintRentals();
+}
+
+function paintRentals(){
+  const box = document.getElementById('rent-box');
+  const data = box && RENTALS_CACHE[TRIP.trip.destination_key];
+  if(!data) return;
+  const v = rentVehicle();
+  const est = rentEstimate(v, RENT.unit, RENT.amount);
+  const rate = RENT.unit === 'days' ? `${priceRange(v.day[0], v.day[1])} a day` : `${priceRange(v.hour[0], v.hour[1])} an hour`;
+  const shops = data.shops.filter(sh => sh.vehicles.includes(v.key));
+  const others = data.shops.length - shops.length;
+  const max = RENT.unit === 'days' ? 30 : 72;
+  box.innerHTML = `
+    <div class="day-head"><h4 id="rent-title">Vehicle rentals</h4></div>
+    <p class="rent-sub">Rental shops near ${escapeHtml(TRIP.trip.destination)} and what renting usually costs. Pick a vehicle and how long you need it.</p>
+    <div class="chip-select rent-vehicles" role="radiogroup" aria-label="Vehicle">${data.vehicles.map(x => `
+      <button type="button" class="opt${x.key === v.key ? ' on' : ''}" role="radio" aria-checked="${x.key === v.key}" onclick="setRent('vehicle', '${x.key}')">${escapeHtml(x.label)}</button>`).join('')}
+    </div>
+    <div class="rent-controls">
+      <div class="rent-seg" role="radiogroup" aria-label="Rent by">
+        <button type="button" class="${RENT.unit === 'hours' ? 'on' : ''}" role="radio" aria-checked="${RENT.unit === 'hours'}" onclick="setRent('unit', 'hours')">By the hour</button>
+        <button type="button" class="${RENT.unit === 'days' ? 'on' : ''}" role="radio" aria-checked="${RENT.unit === 'days'}" onclick="setRent('unit', 'days')">By the day</button>
+      </div>
+      <div class="rent-stepper">
+        <button type="button" aria-label="Less" onclick="setRent('amount', ${RENT.amount - 1})" ${RENT.amount <= 1 ? 'disabled' : ''}>&minus;</button>
+        <label><input type="number" id="rent-amount" min="1" max="${max}" value="${RENT.amount}" aria-label="Number of ${RENT.unit}" onchange="setRent('amount', this.value)"> ${RENT.unit}</label>
+        <button type="button" aria-label="More" onclick="setRent('amount', ${RENT.amount + 1})" ${RENT.amount >= max ? 'disabled' : ''}>+</button>
+      </div>
+    </div>
+    <div class="rent-price" aria-live="polite">
+      <div><span class="rent-total">≈ ${priceRange(est.lo, est.hi)}</span>
+        <span class="rent-for">${escapeHtml(v.label)} for ${rentAmountText(RENT.unit, RENT.amount)}</span></div>
+      <p>Typical rate ${rate}${est.capped ? '; long hourly rentals are charged the day rate' : ''}. ${escapeHtml(v.note)}</p>
+    </div>
+    <p class="b-suggest-title">${shops.length ? `${shops.length} shop${shops.length === 1 ? '' : 's'} renting this nearby` : 'Shops nearby'}
+      <span>Prices are estimates; confirm with the shop</span></p>
+    ${shops.length ? `<div class="rent-shops">${shops.map(sh => rentShopCard(sh, data.shops.indexOf(sh), est)).join('')}</div>`
+      : `<p class="rent-empty">No shops renting ${escapeHtml(v.label.toLowerCase())} near ${escapeHtml(TRIP.trip.destination)} are listed on OpenStreetMap yet${others ? ` (${others} shop${others === 1 ? '' : 's'} rent other vehicles)` : ''}. Ask your hotel, or search online.</p>`}
+    <a class="rent-search" href="${escapeAttr(data.search_url)}" target="_blank" rel="noopener noreferrer">Search rental shops on Google Maps &#8599;</a>
+    <p class="rent-source">Shop list from OpenStreetMap.</p>`;
+}
+
+function rentShopCard(sh, i, est){
+  const link = sh.website ? { href: sh.website, text: 'Website' }
+    : { href: 'https://www.google.com/search?q=' + encodeURIComponent(`${sh.name} ${TRIP.trip.destination} Philippines`), text: 'Find online' };
+  const meta = [sh.kind, fmtDistance(sh.distance)].filter(Boolean).join(' · ');
+  return `<div class="rent-shop">
+    <div class="rent-shop-main">
+      <b>${escapeHtml(sh.name)}</b>
+      <span>${escapeHtml(meta)}</span>
+      ${sh.address ? `<span>${escapeHtml(sh.address)}</span>` : ''}
+      ${sh.phone ? `<a class="rent-phone" href="tel:${escapeAttr(sh.phone.replace(/[^+\d]/g, ''))}">${escapeHtml(sh.phone)}</a>` : ''}
+    </div>
+    <div class="rent-shop-side">
+      <strong>≈ ${priceRange(est.lo, est.hi)}</strong>
+      <div class="rent-shop-btns">
+        <a class="b-link" href="${escapeAttr(link.href)}" target="_blank" rel="noopener noreferrer">${link.text} &#8599;</a>
+        <button type="button" class="mini-btn" onclick="bookRental(${i})">Add booking</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function setRent(field, value){
+  if(field === 'vehicle') RENT.vehicle = value;
+  if(field === 'unit' && RENT.unit !== value){
+    RENT.unit = value;
+    RENT.amount = value === 'days' ? Math.min(30, tripDays().length) : 4;
+  }
+  if(field === 'amount'){
+    const max = RENT.unit === 'days' ? 30 : 72;
+    const n = parseInt(value, 10);
+    RENT.amount = Math.max(1, Math.min(max, isNaN(n) ? 1 : n));
+  }
+  paintRentals();
+}
+
+// "Add booking" on a shop: open the booking form filled in as a vehicle rental with the estimated cost
+function bookRental(i){
+  const data = RENTALS_CACHE[TRIP.trip.destination_key];
+  const sh = data && data.shops[i];
+  if(!sh) return;
+  const v = rentVehicle();
+  const est = rentEstimate(v, RENT.unit, RENT.amount);
+  const start = new Date(TRIP.trip.start + 'T09:00:00');
+  const end = new Date(start);
+  if(RENT.unit === 'days') end.setDate(end.getDate() + RENT.amount);
+  else end.setHours(end.getHours() + RENT.amount);
+  showBookingForm(null);
+  setVal('b-kind', 'car');
+  drawBookingSuggestions();
+  setVal('b-title', `${v.label} rental`);
+  setVal('b-provider', sh.name);
+  setVal('b-sdate', TRIP.trip.start);
+  setVal('b-stime', '09:00');
+  setVal('b-edate', isoDate(end));
+  setVal('b-etime', pad2(end.getHours()) + ':' + pad2(end.getMinutes()));
+  setVal('b-cost', midPrice(est.lo, est.hi));
+  if(sh.website) setVal('b-url', sh.website);
+  setVal('b-notes', [`${rentAmountText(RENT.unit, RENT.amount)} at a typical ${priceRange(est.lo, est.hi)} (estimate; confirm with the shop)`,
+                     sh.address, sh.phone].filter(Boolean).join(' · ').slice(0, 300));
+  const slot = document.getElementById('booking-form-slot');
+  if(slot) slot.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const conf = document.getElementById('b-conf');
+  if(conf) conf.focus({ preventScroll: true });
 }
 
 function copyConf(btn, id){

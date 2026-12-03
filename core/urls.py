@@ -44,11 +44,14 @@ urlpatterns = [
     path('api/profile/', views.profile_api, name='profile_api'),
     path('api/trips/<int:pk>/', views.trip_detail, name='trip_detail'),
     path('api/trips/<int:pk>/update/', views.trip_update, name='trip_update'),
+    path('api/trips/<int:pk>/weather/', views.trip_weather, name='trip_weather'),
     path('api/trips/<int:pk>/<slug:kind>/', views.child_create, name='child_create'),
     path('api/trips/<int:pk>/<slug:kind>/<int:obj>/', views.child_update, name='child_update'),
     path('api/trips/<int:pk>/<slug:kind>/<int:obj>/delete/', views.child_delete, name='child_delete'),
     path('api/saved/', views.saved_api, name='saved_api'),
     path('api/places/<str:key>/', views.place_info_api, name='place_info_api'),
+    path('api/rentals/<str:key>/', views.rentals_api, name='rentals_api'),
+    path('trips/<int:pk>/print/', views.trip_print, name='trip_print'),
 
     # Forgot password: Django's built-in views, our own templates
     path('password-reset/', auth_views.PasswordResetView.as_view(

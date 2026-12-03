@@ -1,0 +1,149 @@
+{% extends 'core/base.html' %}
+{% load static %}
+{# Printable itinerary: one clean page per trip, printed or saved as a PDF from the browser (views.trip_print) #}
+
+{% block title %}{{ trip.name }} – itinerary{% endblock %}
+{% block bootstrap_css %}{% endblock %}
+{% block bootstrap_js %}{% endblock %}
+
+{% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'core/print.css' %}?v=20261206a">
+{% endblock %}
+
+{% block content %}
+<div class="pr-toolbar">
+  <a class="pr-back" href="{% url 'home' %}">&#8592; Back to LakbayTayu PH</a>
+  <button type="button" class="pr-print" onclick="window.print()">Print or save as PDF</button>
+</div>
+<p class="pr-tip">To save a PDF, click Print and pick <b>Save as PDF</b> as the printer.</p>
+
+<main class="pr-page">
+  <header class="pr-head">
+    <img src="{% static 'core/Images/logo.svg' %}" alt="" class="pr-logo">
+    <div>
+      <p class="pr-brand">LakbayTayu PH · Trip itinerary</p>
+      <h1>{{ trip.name }}</h1>
+      <p class="pr-facts">
+        <span>{{ trip.destination }}</span>
+        <span>{{ trip.start_date|date:"M j, Y" }} to {{ trip.end_date|date:"M j, Y" }} ({{ days|length }} day{{ days|length|pluralize }})</span>
+        <span>{{ trip.travelers }} traveler{{ trip.travelers|pluralize }}</span>
+        {% if trip.origin_name %}<span>From {{ trip.origin_name }}</span>{% endif %}
+      </p>
+      {% if members|length > 1 %}<p class="pr-people">Travelers: {{ members|join:", " }}</p>{% endif %}
+    </div>
+  </header>
+
+  {% if forecast.season or forecast.note %}
+  <section class="pr-weather-note">
+    <h2>Weather</h2>
+    {% if forecast.season %}<p>{{ forecast.season }}</p>{% endif %}
+    {% if forecast.note %}<p class="pr-muted">{{ forecast.note }}</p>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="pr-days">
+    <h2>Day by day</h2>
+    {% for day in days %}
+    <article class="pr-day">
+      <div class="pr-day-date">
+        <b>Day {{ day.number }}</b>
+        <span>{{ day.date|date:"D, M j" }}</span>
+      </div>
+      <div class="pr-day-body">
+        {% if day.weather %}
+        <p class="pr-wx">
+          <span class="pr-wx-main">{{ day.weather.icon }} {{ day.weather.text }}, {{ day.weather.min }}–{{ day.weather.max }}°C</span>
+          {% if day.weather.rain_chance is not None %}<span>Rain {{ day.weather.rain_chance }}%</span>{% endif %}
+          {% if day.weather.wind is not None %}<span>Wind {{ day.weather.wind }} km/h</span>{% endif %}
+        </p>
+        {% for w in day.weather.warnings %}<p class="pr-warn pr-warn-{{ w.level }}">{{ w.text }}</p>{% endfor %}
+        {% endif %}
+        {% if day.events %}
+        <ol class="pr-events">
+          {% for e in day.events %}
+          <li class="pr-event{% if e.kind == 'booking' %} is-booking{% endif %}">
+            <span class="pr-time">{% if e.time %}{{ e.time|time:"g:i A" }}{% if e.end %}<small>to {{ e.end|time:"g:i A" }}</small>{% endif %}{% else %}Any time{% endif %}</span>
+            <span class="pr-what">
+              <b>{{ e.title }}</b>
+              {% if e.place %}<span class="pr-place">{{ e.place }}</span>{% endif %}
+              {% if e.notes %}<span class="pr-notes">{{ e.notes }}</span>{% endif %}
+            </span>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <p class="pr-muted pr-free">Free day: nothing planned yet.</p>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section class="pr-section">
+    <h2>Bookings and reservations</h2>
+    {% if bookings %}
+    <table class="pr-table">
+      <thead><tr><th>Booking</th><th>When</th><th>Confirmation</th><th class="num">Cost</th></tr></thead>
+      <tbody>
+        {% for b in bookings %}
+        <tr>
+          <td><b>{{ b.title }}</b><span class="pr-sub">{{ b.get_kind_display }}{% if b.provider %} · {{ b.provider }}{% endif %}</span>
+            {% if b.notes %}<span class="pr-sub">{{ b.notes }}</span>{% endif %}
+            {% if b.url %}<span class="pr-sub pr-url">{{ b.url }}</span>{% endif %}</td>
+          <td>{{ b.start_date|date:"M j" }}{% if b.start_time %}, {{ b.start_time|time:"g:i A" }}{% endif %}
+            {% if b.end_date %}<span class="pr-sub">to {{ b.end_date|date:"M j" }}{% if b.end_time %}, {{ b.end_time|time:"g:i A" }}{% endif %}</span>{% endif %}</td>
+          <td class="pr-code">{{ b.confirmation|default:"–" }}</td>
+          <td class="num">{{ b.cost_text }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="pr-muted">No bookings saved for this trip.</p>
+    {% endif %}
+  </section>
+
+  <section class="pr-section">
+    <h2>Budget</h2>
+    <div class="pr-totals">
+      <div><span>Budget</span><b>{{ summary.limit }}</b></div>
+      <div><span>Estimated</span><b>{{ summary.estimated }}</b></div>
+      <div><span>Spent</span><b>{{ summary.actual }}</b></div>
+      <div class="{% if summary.over %}is-over{% endif %}"><span>{% if summary.over %}Over budget{% else %}Left{% endif %}</span><b>{{ summary.remaining }}</b></div>
+    </div>
+    {% if summary.categories %}
+    <table class="pr-table pr-compact">
+      <thead><tr><th>Category</th><th class="num">Estimated</th><th class="num">Spent</th></tr></thead>
+      <tbody>
+        {% for c in summary.categories %}<tr><td>{{ c.label }}</td><td class="num">{{ c.estimated }}</td><td class="num">{{ c.actual }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% if expenses %}
+    <h3>Expenses</h3>
+    <table class="pr-table pr-compact">
+      <thead><tr><th>Expense</th><th>Paid by</th><th class="num">Estimated</th><th class="num">Spent</th></tr></thead>
+      <tbody>
+        {% for e in expenses %}
+        <tr><td>{{ e.description }}<span class="pr-sub">{{ e.get_category_display }}{% if e.date %} · {{ e.date|date:"M j" }}{% endif %}</span></td>
+          <td>{{ e.paid_by.name|default:"–" }}</td><td class="num">{{ e.estimated_text }}</td><td class="num">{{ e.actual_text }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% if transfers %}
+    <h3>Settle up</h3>
+    <ul class="pr-settle">
+      {% for t in transfers %}<li>{{ t.from }} pays {{ t.to }} <b>{{ t.amount }}</b></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <footer class="pr-foot">
+    <p><b>Emergency in the Philippines:</b> call <b>911</b> (police, fire, ambulance) · Philippine Red Cross <b>143</b> · PAGASA weather: pagasa.dost.gov.ph</p>
+    <p class="pr-muted">Printed {{ printed|date:"M j, Y, g:i A" }} from LakbayTayu PH. Prices and forecasts are estimates; confirm with each provider.</p>
+  </footer>
+</main>
+{% endblock %}

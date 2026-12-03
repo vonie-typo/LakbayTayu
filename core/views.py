@@ -1,5 +1,5 @@
 import json
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
@@ -12,19 +12,20 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator, validate_email
 from django.db import transaction
 from django.db.models import Sum
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import email_otp, login_limits
+from . import email_otp, login_limits, weather
 from .catalog import get_destination, live_categories, live_destinations, live_keys, live_packing, live_tips
 from .destinations import CATEGORY_LABELS, GATEWAYS, GATEWAYS_BY_KEY, POPULAR_LIMIT
 from .models import (BOOKING_KINDS, EXPENSE_CATEGORIES, PACE_CHOICES, Booking, Expense, ItineraryItem,
                      SavedDestination, TravelerProfile, Trip, TripMember)
 from .photos import place_images
 from .places_service import get_place_info
+from .rentals import rental_info
 from .planner_utils import budget_summary, settle, to_money
 
 MAX_TRIPS_PER_USER = 200
@@ -498,6 +499,16 @@ def place_info_api(request, key):
     return JsonResponse({'ok': True, **get_place_info(dest)})
 
 
+@api_login_required
+@require_http_methods(['GET'])
+def rentals_api(request, key):
+    """Typical rental rates and real rental shops near a destination (Bookings tab > Vehicle rentals)."""
+    dest = get_destination(key, live_only=True)
+    if dest is None:
+        return _bad('Unknown destination.', status=404)
+    return JsonResponse({'ok': True, **rental_info(dest)})
+
+
 # ---------------------------------------------------------------- traveler profile
 
 def _profile_for(user):
@@ -862,3 +873,93 @@ def child_delete(request, pk, kind, obj):
         return _bad('The trip owner cannot be removed.')
     instance.delete()
     return JsonResponse({'ok': True, **_trip_full(trip)})
+
+
+# ---------------------------------------------------------------- weather and printable itinerary
+
+def _trip_weather(trip):
+    """Forecast for the trip's days (core/weather.py), or None when the trip has no known destination."""
+    dest = get_destination(trip.destination_key)
+    if not dest:
+        return None
+    return weather.trip_weather(dest['lat'], dest['lng'], trip.start_date, trip.end_date,
+                                today=timezone.localdate())
+
+
+@api_login_required
+@require_http_methods(['GET'])
+def trip_weather(request, pk):
+    trip = _own_trip(request, pk)
+    if trip is None:
+        return _bad('Trip not found.', status=404)
+    data = _trip_weather(trip)
+    if data is None:
+        return JsonResponse({'ok': True, 'days': {}, 'available': False, 'season': '', 'error': False,
+                             'forecast_from': None,
+                             'note': 'Weather is shown for destinations picked from the list.'})
+    return JsonResponse({'ok': True, **data})
+
+
+def _peso(value):
+    """1234.5 -> '₱1,234.50', 1200 -> '₱1,200', None -> '–'."""
+    if value is None:
+        return '–'
+    value = float(value)
+    sign = '−' if value < 0 else ''
+    value = abs(value)
+    text = f'{value:,.2f}' if value % 1 else f'{value:,.0f}'
+    return f'{sign}₱{text}'
+
+
+@app_login_required
+def trip_print(request, pk):
+    """A clean day-by-day page of the whole trip, made to be printed or saved as a PDF from the browser."""
+    trip = Trip.objects.filter(pk=pk, user=request.user).first()
+    if trip is None:
+        raise Http404('Trip not found.')
+    full = _trip_full(trip)
+    forecast = _trip_weather(trip) or {'days': {}, 'note': '', 'season': ''}
+    bookings = list(trip.bookings.all())
+    items = list(trip.items.all())
+    days = []
+    d, number = trip.start_date, 1
+    while d <= trip.end_date:
+        events = [{'time': i.start_time, 'end': i.end_time, 'title': i.title, 'place': i.location_name,
+                   'notes': i.notes, 'kind': 'activity'} for i in items if i.day == d]
+        for b in bookings:
+            if b.start_date == d:
+                label = {'hotel': 'Check-in', 'flight': 'Departure', 'car': 'Pick-up', 'tour': 'Starts'}[b.kind]
+                events.append({'time': b.start_time, 'title': f'{label}: {b.title}', 'place': b.provider,
+                               'notes': f'Confirmation {b.confirmation}' if b.confirmation else '', 'kind': 'booking'})
+            if b.end_date == d and (b.end_date != b.start_date or b.end_time):
+                label = {'hotel': 'Check-out', 'flight': 'Arrival', 'car': 'Drop-off', 'tour': 'Ends'}[b.kind]
+                events.append({'time': b.end_time, 'title': f'{label}: {b.title}', 'place': b.provider,
+                               'notes': '', 'kind': 'booking'})
+        events.sort(key=lambda e: (e['time'] is None, e['time'] or time(0)))
+        days.append({'number': number, 'date': d, 'events': events,
+                     'weather': forecast['days'].get(d.isoformat())})
+        d += timedelta(days=1)
+        number += 1
+    members = {m['id']: m['name'] for m in full['members']}
+    expenses = list(trip.expenses.select_related('paid_by').order_by('date', 'id'))
+    for b in bookings:
+        b.cost_text = _peso(b.cost)
+    for e in expenses:
+        e.estimated_text, e.actual_text = _peso(e.estimated), _peso(e.actual)
+    s = full['summary']
+    summary = {k: _peso(s[k]) for k in ('estimated', 'actual', 'limit', 'remaining')}
+    summary['over'] = s['remaining'] is not None and s['remaining'] < 0
+    summary['categories'] = [{'label': c['label'], 'estimated': _peso(c['estimated']), 'actual': _peso(c['actual'])}
+                             for c in s['by_category'] if c['estimated'] or c['actual']]
+    return render(request, 'core/trip_print.html', {
+        'trip': trip,
+        'days': days,
+        'bookings': bookings,
+        'summary': summary,
+        'expenses': expenses,
+        'transfers': [{'from': members.get(t['from'], '?'), 'to': members.get(t['to'], '?'), 'amount': _peso(t['amount'])}
+                      for t in full['settlement']['transfers']],
+        'members': [m['name'] for m in full['members']],
+        'forecast': forecast,
+        'printed': timezone.localtime(),
+    })

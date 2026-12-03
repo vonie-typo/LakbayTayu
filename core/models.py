@@ -19,7 +19,7 @@ EXPENSE_CATEGORIES = [
 BOOKING_KINDS = [
     ('flight', 'Flight'),
     ('hotel', 'Hotel'),
-    ('car', 'Car rental'),
+    ('car', 'Vehicle rental'),
     ('tour', 'Local tour'),
 ]
 

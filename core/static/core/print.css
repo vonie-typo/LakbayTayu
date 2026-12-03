@@ -1,0 +1,99 @@
+/* Printable itinerary (core/templates/core/trip_print.html). Plain paper look on screen, A4 when printed. */
+:root{
+  --ink:#16211b;
+  --muted:#5b6b62;
+  --line:#d9e2dc;
+  --brand:#0f3a22;
+  --lime:#8fd14f;
+  --wash:#f2f7ee;
+  --rain:#1d5b8f;
+  --storm:#a3261b;
+}
+*{ box-sizing:border-box; }
+html{ background:#e9eee9; }
+body{ margin:0; color:var(--ink); font:14px/1.5 Inter, system-ui, sans-serif; }
+h1, h2, h3{ font-family:Poppins, Inter, sans-serif; color:var(--brand); margin:0; }
+b{ font-weight:600; }
+
+.pr-toolbar{ position:sticky; top:0; z-index:2; display:flex; justify-content:space-between; align-items:center; gap:12px;
+  padding:12px max(16px, calc(50% - 400px)); background:var(--brand); }
+.pr-back{ color:#e4f3d6; text-decoration:none; font-weight:500; }
+.pr-back:hover, .pr-back:focus-visible{ text-decoration:underline; }
+.pr-print{ border:0; border-radius:999px; padding:10px 20px; background:var(--lime); color:var(--brand);
+  font:600 14px Inter, sans-serif; cursor:pointer; }
+.pr-print:focus-visible, .pr-back:focus-visible{ outline:3px solid #fff; outline-offset:2px; }
+.pr-tip{ max-width:800px; margin:14px auto 0; padding:0 16px; color:var(--muted); font-size:13px; }
+
+.pr-page{ max-width:800px; margin:10px auto 40px; padding:40px 44px; background:#fff; box-shadow:0 1px 3px rgba(15,58,34,.15); }
+
+.pr-head{ display:flex; gap:18px; align-items:flex-start; padding-bottom:20px; border-bottom:3px solid var(--brand); }
+.pr-logo{ width:56px; height:56px; flex:none; }
+.pr-brand{ margin:0 0 2px; color:var(--muted); font-size:12.5px; }
+.pr-head h1{ font-size:28px; line-height:1.2; }
+.pr-facts{ display:flex; flex-wrap:wrap; gap:4px 18px; margin:8px 0 0; font-weight:500; }
+.pr-people{ margin:4px 0 0; color:var(--muted); }
+
+.pr-page h2{ font-size:17px; margin:28px 0 10px; }
+.pr-page h3{ font-size:14px; margin:18px 0 8px; }
+.pr-muted{ color:var(--muted); }
+.pr-weather-note p{ margin:0 0 4px; }
+
+.pr-day{ display:grid; grid-template-columns:96px 1fr; gap:16px; padding:14px 0; border-top:1px solid var(--line); break-inside:avoid; }
+.pr-day-date b{ display:block; font-family:Poppins, sans-serif; color:var(--brand); font-size:15px; }
+.pr-day-date span{ color:var(--muted); font-size:13px; }
+.pr-wx{ display:flex; flex-wrap:wrap; gap:4px 14px; margin:0 0 6px; font-size:13px; color:var(--muted); }
+.pr-wx-main{ color:var(--ink); font-weight:500; }
+.pr-warn{ margin:0 0 6px; padding:5px 10px; border-left:3px solid; font-size:13px; font-weight:500; }
+.pr-warn-rain{ border-color:var(--rain); color:var(--rain); background:#eef5fb; }
+.pr-warn-storm{ border-color:var(--storm); color:var(--storm); background:#fcefed; }
+.pr-events{ list-style:none; margin:0; padding:0; }
+.pr-event{ display:grid; grid-template-columns:84px 1fr; gap:12px; padding:6px 0; }
+.pr-event + .pr-event{ border-top:1px dashed var(--line); }
+.pr-time{ font-weight:600; font-variant-numeric:tabular-nums; }
+.pr-time small{ display:block; font-weight:400; color:var(--muted); font-size:12px; }
+.pr-what{ display:flex; flex-direction:column; }
+.pr-place, .pr-notes{ color:var(--muted); font-size:13px; }
+.is-booking .pr-what b{ color:var(--brand); }
+.is-booking .pr-time{ color:var(--brand); }
+.pr-free{ margin:4px 0; }
+
+.pr-table{ width:100%; border-collapse:collapse; font-size:13px; }
+.pr-table th{ text-align:left; font-weight:600; color:var(--muted); font-size:12px; padding:6px 8px; border-bottom:2px solid var(--brand); }
+.pr-table td{ padding:8px; border-bottom:1px solid var(--line); vertical-align:top; }
+.pr-table tr{ break-inside:avoid; }
+.pr-table .num{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pr-sub{ display:block; color:var(--muted); font-size:12px; }
+.pr-url{ word-break:break-all; }
+.pr-code{ font-weight:700; letter-spacing:.03em; white-space:nowrap; }
+.pr-compact td{ padding:5px 8px; }
+
+.pr-totals{ display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:12px; }
+.pr-totals div{ padding:10px 12px; background:var(--wash); border-radius:8px; }
+.pr-totals span{ display:block; color:var(--muted); font-size:12px; }
+.pr-totals b{ font-size:16px; font-variant-numeric:tabular-nums; }
+.pr-totals .is-over{ background:#fcefed; }
+.pr-totals .is-over b, .pr-totals .is-over span{ color:var(--storm); }
+.pr-settle{ margin:0; padding-left:18px; }
+
+.pr-foot{ margin-top:30px; padding-top:14px; border-top:3px solid var(--brand); font-size:13px; }
+.pr-foot p{ margin:0 0 4px; }
+
+@media (max-width:640px){
+  .pr-page{ padding:24px 18px; margin-top:6px; }
+  .pr-day{ grid-template-columns:1fr; gap:6px; }
+  .pr-day-date b, .pr-day-date span{ display:inline; margin-right:8px; }
+  .pr-event{ grid-template-columns:72px 1fr; }
+  .pr-totals{ grid-template-columns:repeat(2, 1fr); }
+  .pr-table thead{ display:none; }
+  .pr-table tr{ display:grid; grid-template-columns:1fr auto; border-bottom:1px solid var(--line); padding:6px 0; }
+  .pr-table td{ border:0; padding:2px 4px; }
+}
+
+@page{ size:A4; margin:14mm 12mm; }
+@media print{
+  html, body{ background:#fff; }
+  .pr-toolbar, .pr-tip{ display:none; }
+  .pr-page{ max-width:none; margin:0; padding:0; box-shadow:none; }
+  body{ font-size:11.5pt; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  h2{ break-after:avoid; }
+}

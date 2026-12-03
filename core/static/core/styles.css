@@ -1526,3 +1526,104 @@
 .mini-btn.ghost{ background:transparent; border:1px solid var(--lime-soft); color:var(--lime-soft); }
 #phoneApp.light-mode .b-price{ color:#b4501c; }
 #phoneApp.light-mode .b-link{ color:#2f7d4f; }
+
+/* ---------- bookings tab: vehicle rentals (planner.js drawRentals) ---------- */
+.rent-box{ margin-top:22px; padding-top:16px; border-top:1px solid var(--card-edge); }
+.rent-box:empty{ display:none; }
+.rent-sub{ color:var(--muted); font-size:12px; line-height:1.5; margin:-2px 0 12px; }
+.rent-box .chip-select.rent-vehicles{ padding:0; margin-bottom:12px; }
+.rent-box .chip-select .opt{ font:inherit; font-size:12px; font-weight:600; border:1px solid var(--card-edge); }
+.rent-box .chip-select .opt:focus-visible, .rent-seg button:focus-visible, .rent-stepper button:focus-visible{ outline:2px solid var(--lime-soft); outline-offset:2px; }
+.rent-controls{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-bottom:12px; }
+.rent-seg{ display:inline-flex; background:var(--card-dark); border:1px solid var(--card-edge); border-radius:999px; padding:3px; }
+.rent-seg button{ border:0; background:transparent; color:var(--muted); font:600 12px 'Poppins',sans-serif; padding:7px 14px; border-radius:999px; cursor:pointer; }
+.rent-seg button.on{ background:var(--lime-soft); color:var(--teal-dark); }
+.rent-stepper{ display:inline-flex; align-items:center; gap:6px; }
+.rent-stepper button{
+  width:32px; height:32px; border-radius:50%; border:1px solid var(--card-edge); background:var(--card-dark);
+  color:#fff; font-size:17px; line-height:1; cursor:pointer;
+}
+.rent-stepper button:disabled{ opacity:.4; cursor:default; }
+.rent-stepper label{ display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:12.5px; }
+.rent-stepper input{
+  width:58px; height:32px; text-align:center; border-radius:10px; border:1px solid var(--card-edge);
+  background:var(--card-dark); color:#fff; font:700 14px 'Inter',sans-serif;
+}
+.rent-price{ background:var(--card-dark); border-radius:14px; padding:12px 14px; margin-bottom:14px; border-left:4px solid #c58be8; }
+.rent-price div{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
+.rent-total{ color:#fff; font:700 20px 'Poppins',sans-serif; font-variant-numeric:tabular-nums; }
+.rent-for{ color:var(--lime-soft); font-size:12px; font-weight:600; }
+.rent-price p{ color:var(--muted); font-size:11.5px; line-height:1.5; margin-top:4px; }
+.rent-shops{ display:grid; gap:8px; margin-bottom:10px; }
+.rent-shop{
+  display:flex; justify-content:space-between; gap:12px; align-items:center;
+  background:var(--card-dark); border:1px solid var(--card-edge); border-radius:12px; padding:10px 12px;
+}
+.rent-shop-main{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.rent-shop-main b{ color:#fff; font-size:13px; }
+.rent-shop-main span{ color:var(--muted); font-size:11.5px; }
+.rent-phone{ color:#ffb07f; font-size:11.5px; text-decoration:none; }
+.rent-shop-side{ display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex:none; }
+.rent-shop-side strong{ color:var(--lime-soft); font-size:12.5px; white-space:nowrap; }
+.rent-shop-btns{ display:flex; align-items:center; gap:8px; }
+.rent-shop-btns .b-link{ font-size:11.5px; }
+.rent-empty{ color:var(--muted); font-size:12px; line-height:1.5; margin-bottom:10px; }
+.rent-search{ display:inline-block; color:#ffb07f; font-size:12px; font-weight:600; margin-bottom:6px; }
+.rent-source{ color:var(--muted); font-size:10.5px; opacity:.85; }
+@media (max-width:520px){
+  .rent-shop{ flex-direction:column; align-items:stretch; }
+  .rent-shop-side{ flex-direction:row; justify-content:space-between; align-items:center; }
+}
+#phoneApp.light-mode .rent-box{ border-top-color:#e2dcc6; }
+#phoneApp.light-mode .rent-price, #phoneApp.light-mode .rent-shop, #phoneApp.light-mode .rent-seg,
+#phoneApp.light-mode .rent-stepper button, #phoneApp.light-mode .rent-stepper input{ background:#fff; border-color:#e2dcc6; }
+#phoneApp.light-mode .rent-total, #phoneApp.light-mode .rent-shop-main b,
+#phoneApp.light-mode .rent-stepper button, #phoneApp.light-mode .rent-stepper input{ color:#16241c; }
+#phoneApp.light-mode .rent-for, #phoneApp.light-mode .rent-shop-side strong{ color:#2f7d4f; }
+#phoneApp.light-mode .rent-sub, #phoneApp.light-mode .rent-price p, #phoneApp.light-mode .rent-shop-main span,
+#phoneApp.light-mode .rent-empty, #phoneApp.light-mode .rent-source{ color:#4d6a45; }
+#phoneApp.light-mode .rent-phone, #phoneApp.light-mode .rent-search{ color:#b4501c; }
+.rent-shop-btns .b-link{ padding:0; }
+
+/* ---------- print itinerary button, weather forecast, typhoon alert (trip workspace) ---------- */
+.print-trip-btn{
+  margin-left:auto; display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--lime-soft); color:var(--lime-soft);
+  border-radius:999px; padding:6px 14px; font:700 12px 'Poppins',sans-serif; text-decoration:none;
+}
+.end-trip-btn + .print-trip-btn{ margin-left:0; }
+.print-trip-btn:hover, .print-trip-btn:focus-visible{ background:var(--lime-soft); color:var(--teal-dark); }
+.print-trip-btn:focus-visible{ outline:2px solid #fff; outline-offset:2px; }
+#phoneApp.light-mode .print-trip-btn{ border-color:#4f8a1c; color:#3d6e14; }
+#phoneApp.light-mode .print-trip-btn:hover{ background:#8fd14f; color:#16241c; }
+
+.dc-wx{ display:block; font-style:normal; font-size:11px; margin-top:3px; min-height:0; }
+.dc-wx:empty{ display:none; }
+.dc-wx.alert{ color:#ffb07f; font-weight:700; }
+.day-chip.active .dc-wx.alert{ color:#a3261b; }
+
+.wx-card{ display:flex; align-items:center; gap:12px; background:var(--card-dark); border-radius:14px; padding:10px 14px; margin-bottom:8px; }
+.wx-card.has-alert{ box-shadow:inset 3px 0 0 #f0b45c; }
+.wx-icon{ font-size:26px; line-height:1; }
+.wx-main{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.wx-main b{ color:#fff; font-size:13px; }
+.wx-main span{ color:var(--muted); font-size:11.5px; line-height:1.45; }
+.wx-quiet .wx-icon{ font-size:20px; }
+.wx-quiet{ color:var(--muted); font-size:11.5px; }
+.wx-warn{ margin:0 0 8px; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:600; line-height:1.4; }
+.wx-warn.rain{ background:rgba(92,164,230,.16); color:#a9d3ff; }
+.wx-warn.storm{ background:rgba(240,90,70,.18); color:#ffb4a6; }
+#phoneApp.light-mode .wx-card{ background:#fff; border:1px solid #eae4d2; }
+#phoneApp.light-mode .wx-main b{ color:#16241c; }
+#phoneApp.light-mode .wx-main span, #phoneApp.light-mode .wx-quiet{ color:#5c6b52; }
+#phoneApp.light-mode .wx-warn.rain{ background:#e6f1fb; color:#1d5b8f; }
+#phoneApp.light-mode .wx-warn.storm{ background:#fcebe8; color:#a3261b; }
+#phoneApp.light-mode .dc-wx.alert{ color:#b4501c; }
+
+#trip-alerts:empty{ display:none; }
+#trip-alerts{ padding:0 20px 12px; }
+.typhoon-alert{ display:flex; flex-direction:column; gap:4px; padding:12px 14px; border-radius:14px; background:#7a1d14; color:#fff; font-size:12px; line-height:1.45; }
+.typhoon-alert + .typhoon-alert{ margin-top:8px; }
+.typhoon-alert b{ font:700 13px 'Poppins',sans-serif; }
+.typhoon-alert .ta-links{ display:flex; gap:14px; flex-wrap:wrap; }
+.typhoon-alert a{ color:#ffd9cf; font-weight:700; }
+@media (min-width:900px){ #phoneApp #trip-alerts{ padding-left:0; padding-right:0; } }

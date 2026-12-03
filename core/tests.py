@@ -1675,3 +1675,221 @@ class PasswordChangeEmailCodeTests(TestCase):
         page = self.client.get(reverse('home')).content.decode()
         self.assertIn('id="cp-step2"', page)
         self.assertIn('autocomplete="one-time-code"', page)
+
+
+# ---------------------------------------------------------------- vehicle rentals (Bookings tab)
+
+from . import rentals                                          # noqa: E402
+
+
+class VehicleRentalTests(TestCase):
+    ROWS = [
+        {'name': 'Pitstop', 'type': 'car_rental', 'lat': '11.19', 'lon': '119.40', 'extratags': {'website': 'https://pitstop.example'},
+         'address': {'road': 'Rizal St', 'town': 'El Nido'}},
+        {'name': "Bella's Motorbike Rental", 'type': 'motorcycle', 'lat': '11.18', 'lon': '119.39',
+         'extratags': {'phone': '+63 912 345 6789'}, 'address': {}},
+        {'name': 'Honda Dealer', 'type': 'motorcycle', 'lat': '11.18', 'lon': '119.39', 'address': {}},   # sells, not rents
+        {'name': 'Bike Hub', 'type': 'bicycle_rental', 'lat': '11.17', 'lon': '119.38', 'address': {}},
+        {'name': "Richard's motor/car & van rental", 'type': 'car_rental', 'lat': '11.17', 'lon': '119.38', 'address': {}},
+    ]
+
+    def setUp(self):
+        otp_cache.clear()
+        self.user = User.objects.create_user('ana@example.com', 'ana@example.com', PASSWORD)
+        self.client.force_login(self.user)
+
+    def test_rates_follow_the_destination_price_level(self):
+        boracay = {v['key']: v for v in rentals.rates('boracay')}
+        vigan = {v['key']: v for v in rentals.rates('vigan')}
+        self.assertEqual(set(boracay), set(rentals.VEHICLE_KEYS))
+        self.assertGreater(boracay['motorbike']['day'][0], vigan['motorbike']['day'][0])
+        for v in boracay.values():
+            self.assertLessEqual(v['hour'][0], v['hour'][1])
+            self.assertLessEqual(v['day'][0], v['day'][1])
+            self.assertLess(v['hour'][1], v['day'][1])
+
+    def test_shops_are_sorted_by_distance_and_dealers_are_skipped(self):
+        shops = rentals._parse_shops(self.ROWS, 11.19, 119.40)
+        names = [s['name'] for s in shops]
+        self.assertNotIn('Honda Dealer', names)
+        self.assertEqual(names[0], 'Pitstop')
+        by_name = {s['name']: s for s in shops}
+        self.assertEqual(by_name['Pitstop']['vehicles'], ['car', 'car_driver', 'van'])
+        self.assertEqual(by_name["Bella's Motorbike Rental"]['vehicles'], ['motorbike'])
+        self.assertEqual(by_name['Bike Hub']['vehicles'], ['bicycle'])
+        self.assertIn('motorbike', by_name["Richard's motor/car & van rental"]['vehicles'])
+        self.assertEqual(by_name["Richard's motor/car & van rental"]['kind'], 'Car, van and motorbike rental')
+        self.assertEqual(by_name['Pitstop']['website'], 'https://pitstop.example')
+        self.assertEqual(by_name["Bella's Motorbike Rental"]['phone'], '+63 912 345 6789')
+
+    def test_api_returns_rates_shops_and_search_link_and_caches(self):
+        with otp_mock.patch('core.places_service._nominatim', return_value=self.ROWS) as nom:
+            data = self.client.get(reverse('rentals_api', args=['elnido'])).json()
+            self.client.get(reverse('rentals_api', args=['elnido']))
+        self.assertTrue(data['ok'])
+        self.assertEqual(len(data['vehicles']), len(rentals.VEHICLES))
+        self.assertTrue(data['shops'])
+        self.assertIn('google.com/maps/search', data['search_url'])
+        self.assertEqual(nom.call_count, 3)                      # second request came from the cache
+
+    def test_failed_lookup_still_returns_rates(self):
+        import urllib.error
+        with otp_mock.patch('core.places_service._nominatim', side_effect=urllib.error.URLError('offline')):
+            data = self.client.get(reverse('rentals_api', args=['vigan'])).json()
+        self.assertEqual(data['shops'], [])
+        self.assertTrue(data['vehicles'])
+
+    def test_api_needs_login_and_a_real_destination(self):
+        self.assertEqual(self.client.get(reverse('rentals_api', args=['nowhere'])).status_code, 404)
+        self.client.logout()
+        self.assertNotEqual(self.client.get(reverse('rentals_api', args=['elnido'])).status_code, 200)
+
+    def test_booking_type_is_called_vehicle_rental(self):
+        page = self.client.get(reverse('home')).content.decode()
+        self.assertIn('Vehicle rental', page)
+        self.assertIn('api/rentals/', page)
+
+
+# ---------------------------------------------------------------- weather forecast and printable itinerary
+
+from datetime import date as _date, time as _time            # noqa: E402
+from pathlib import Path                                       # noqa: E402
+
+from . import weather                                          # noqa: E402
+
+
+def _open_meteo(start, days=3, rain=(10, 85, 20), mm=(0, 12, 40), gust=(20, 30, 80), code=(1, 61, 95)):
+    dates = [(start + timedelta(days=i)).isoformat() for i in range(days)]
+    return {'daily': {
+        'time': dates, 'weather_code': list(code)[:days], 'temperature_2m_max': [31.4] * days,
+        'temperature_2m_min': [24.6] * days, 'precipitation_probability_max': list(rain)[:days],
+        'precipitation_sum': list(mm)[:days], 'wind_speed_10m_max': [12, 18, 45][:days],
+        'wind_gusts_10m_max': list(gust)[:days],
+    }}
+
+
+class WeatherTests(TestCase):
+    def setUp(self):
+        otp_cache.clear()
+        self.user = User.objects.create_user('ana@example.com', 'ana@example.com', PASSWORD)
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+
+    def _trip(self, start_in=2, days=3, key='elnido'):
+        start = self.today + timedelta(days=start_in)
+        return Trip.objects.create(user=self.user, name='El Nido', destination='El Nido', destination_key=key,
+                                   start_date=start, end_date=start + timedelta(days=days - 1))
+
+    def test_days_get_text_icons_and_warnings(self):
+        days = weather.parse_daily(_open_meteo(self.today))
+        sunny, rainy, stormy = (days[(self.today + timedelta(days=i)).isoformat()] for i in range(3))
+        self.assertEqual(sunny['text'], 'Mostly sunny')
+        self.assertEqual(sunny['warnings'], [])
+        self.assertEqual(sunny['max'], 31)
+        self.assertEqual([w['level'] for w in rainy['warnings']], ['rain'])
+        self.assertEqual({w['level'] for w in stormy['warnings']}, {'storm', 'rain'})
+        self.assertIn('Boat trips', stormy['warnings'][0]['text'])
+
+    def test_api_returns_the_trip_days_and_caches_the_forecast(self):
+        trip = self._trip()
+        with otp_mock.patch('core.places_service._get_json', return_value=_open_meteo(self.today, days=6,
+                            rain=(0,) * 6, mm=(0,) * 6, gust=(10,) * 6, code=(0,) * 6)) as get:
+            data = self.client.get(reverse('trip_weather', args=[trip.pk])).json()
+            self.client.get(reverse('trip_weather', args=[trip.pk]))
+        self.assertTrue(data['ok'])
+        self.assertTrue(data['available'])
+        self.assertEqual(sorted(data['days']), [(trip.start_date + timedelta(days=i)).isoformat() for i in range(3)])
+        self.assertEqual(get.call_count, 1)
+        self.assertIn('api.open-meteo.com', get.call_args[0][0])
+
+    def test_trip_too_far_ahead_gets_a_note_and_the_season(self):
+        trip = self._trip(start_in=60)
+        with otp_mock.patch('core.places_service._get_json') as get:
+            data = self.client.get(reverse('trip_weather', args=[trip.pk])).json()
+        get.assert_not_called()
+        self.assertFalse(data['available'])
+        self.assertIn('16 days before', data['note'])
+        self.assertTrue(data['season'])
+
+    def test_rainy_season_mentions_typhoons(self):
+        self.assertIn('typhoon', weather.SEASONS[8])
+        self.assertIn('dry season', weather.SEASONS[3])
+
+    def test_failed_forecast_says_so(self):
+        import urllib.error
+        trip = self._trip()
+        with otp_mock.patch('core.places_service._get_json', side_effect=urllib.error.URLError('offline')):
+            data = self.client.get(reverse('trip_weather', args=[trip.pk])).json()
+        self.assertTrue(data['error'])
+        self.assertFalse(data['available'])
+
+    def test_only_the_owner_can_see_it(self):
+        trip = self._trip()
+        other = User.objects.create_user('ben@example.com', 'ben@example.com', PASSWORD)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse('trip_weather', args=[trip.pk])).status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('trip_weather', args=[trip.pk])).status_code, 401)
+
+    def test_trip_screen_loads_weather_and_typhoon_alerts(self):
+        js = open(Path(__file__).parent / 'static/core/planner.js', encoding='utf-8').read()
+        self.assertIn("'/weather/'", js)
+        self.assertIn('gdacs.org/gdacsapi', js)
+        self.assertIn('cycloneNearPhilippines', js)
+
+
+class PrintItineraryTests(TestCase):
+    def setUp(self):
+        otp_cache.clear()
+        self.user = User.objects.create_user('ana@example.com', 'ana@example.com', PASSWORD, first_name='Ana')
+        self.client.force_login(self.user)
+        start = timezone.localdate() + timedelta(days=100)       # too far ahead for a forecast: no web request
+        self.trip = Trip.objects.create(user=self.user, name='El Nido Island Hopping', destination='El Nido',
+                                        destination_key='elnido', start_date=start, end_date=start + timedelta(days=2),
+                                        travelers=2, budget=Decimal('20000'))
+        ItineraryItem.objects.create(trip=self.trip, day=start, start_time=_time(14, 0), title='Nacpan Beach',
+                                     location_name='Nacpan Beach, El Nido')
+        Booking.objects.create(trip=self.trip, kind='hotel', title='Seaside Inn', provider='Seaside',
+                               confirmation='SEA-123', start_date=start, start_time=_time(12, 0),
+                               end_date=start + timedelta(days=2), end_time=_time(11, 0), cost=Decimal('7500'))
+        owner = TripMember.objects.create(trip=self.trip, name='Ana', is_owner=True)
+        Expense.objects.create(trip=self.trip, category='food', description='Seafood dinner', estimated=Decimal('1500'),
+                               actual=Decimal('1234.50'), paid_by=owner, date=start)
+
+    def test_page_has_days_bookings_codes_and_budget(self):
+        res = self.client.get(reverse('trip_print', args=[self.trip.pk]))
+        self.assertEqual(res.status_code, 200)
+        page = res.content.decode()
+        for text in ('El Nido Island Hopping', 'Day 1', 'Day 3', 'Nacpan Beach', '2:00 PM', 'Check-in: Seaside Inn',
+                     'Check-out: Seaside Inn', 'SEA-123', '₱7,500', '₱20,000', '₱1,234.50', 'Seafood dinner',
+                     'window.print()', 'Free day', '911'):
+            self.assertIn(text, page)
+        self.assertIn('print.css', page)
+
+    def test_check_in_comes_before_the_afternoon_activity(self):
+        page = self.client.get(reverse('trip_print', args=[self.trip.pk])).content.decode()
+        self.assertLess(page.index('Check-in: Seaside Inn'), page.index('Nacpan Beach'))
+
+    def test_other_people_cannot_print_it(self):
+        other = User.objects.create_user('ben@example.com', 'ben@example.com', PASSWORD)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse('trip_print', args=[self.trip.pk])).status_code, 404)
+        self.client.logout()
+        res = self.client.get(reverse('trip_print', args=[self.trip.pk]))
+        self.assertEqual(res.status_code, 302)
+        self.assertIn('/login/', res['Location'])
+
+    def test_trip_screen_has_the_print_button(self):
+        page = self.client.get(reverse('home')).content.decode()
+        self.assertIn('/trips/0/print/', page)
+        js = open(Path(__file__).parent / 'static/core/planner.js', encoding='utf-8').read()
+        self.assertIn('Print itinerary', js)
+
+    def test_forecast_shows_on_the_printed_days(self):
+        start = timezone.localdate() + timedelta(days=1)
+        self.trip.start_date, self.trip.end_date = start, start + timedelta(days=2)
+        self.trip.save()
+        with otp_mock.patch('core.places_service._get_json', return_value=_open_meteo(start)):
+            page = self.client.get(reverse('trip_print', args=[self.trip.pk])).content.decode()
+        self.assertIn('Mostly sunny, 25–31°C', page)
+        self.assertIn('Storm-strength winds', page)

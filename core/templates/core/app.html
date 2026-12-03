@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261205b">
+<link rel="stylesheet" href="{% static 'core/styles.css' %}?v=20261206a">
 {% endblock %}
 
 {% block content %}
@@ -433,9 +433,11 @@
   const TRIP_DELETE_URL = "{% url 'trip_delete' 0 %}";
   const SAVED_URL = "{% url 'saved_api' %}";
   const PLACE_INFO_URL = "{% url 'place_info_api' 'x' %}";
+  const RENTALS_URL = "{% url 'rentals_api' 'x' %}";
+  const TRIP_PRINT_URL = "{% url 'trip_print' 0 %}";
   const PROFILE_URL = "{% url 'profile_api' %}";
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="{% static 'core/script.js' %}?v=20261205a"></script>
-<script src="{% static 'core/planner.js' %}?v=20261204c"></script>
+<script src="{% static 'core/script.js' %}?v=20261206a"></script>
+<script src="{% static 'core/planner.js' %}?v=20261206a"></script>
 {% endblock %}

@@ -1,4 +1,4 @@
-"""Fetches the live info (Wikipedia, photos, restaurants, hotels) for every Live destination ahead of time.
+"""Fetches the live info (Wikipedia, photos, restaurants, hotels, rental shops) for every Live destination ahead of time.
 
     python manage.py preload_places            # fill the cache (skips places already cached)
     python manage.py preload_places --refresh  # fetch everything again
@@ -14,6 +14,7 @@ from django.core.cache import cache
 from django.core.management.base import BaseCommand
 
 from core.catalog import live_destinations
+from core import rentals
 from core.places_service import get_place_info
 
 PAUSE = 3.0            # seconds between destinations; Wikipedia limits shared hosting addresses strictly
@@ -59,6 +60,14 @@ class Command(BaseCommand):
             time.sleep(RETRY_WAIT)
             for dest in incomplete:
                 self._load(dest)
+        # vehicle rental shops (Bookings tab), cached separately
+        for dest in dests:
+            if options['refresh']:
+                cache.delete(rentals.cache_key(dest['key']))
+            if cache.get(rentals.cache_key(dest['key'])) is None:
+                shops = rentals.get_shops(dest)
+                self.stdout.write(f"  {dest['name']}: {len(shops)} rental shops")
+                time.sleep(PAUSE)
         incomplete = [d['name'] for d in todo if not _complete(cache.get(_key(d)), d)]
         self.stdout.write(self.style.SUCCESS(
             f'Pre-loaded {len(todo)} destinations ({skipped} were already cached) in '
