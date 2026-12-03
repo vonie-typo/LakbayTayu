@@ -1455,3 +1455,16 @@ class HotelWebsiteTests(TestCase):
         out = {r['name']: r for r in places_service._parse_osm(rows, 11.9674, 121.9248, 'hotel')}
         self.assertEqual(out['Shore Inn']['website'], 'https://shoreinn.example')
         self.assertEqual(out['No Site Lodge']['website'], '')                  # not a full web address: no link
+
+
+class DetailPanelLayoutTests(TestCase):
+    """On a computer the destination panel must start at the top when its content is long.
+    Centring it with justify-content made the top (About, tourist spots) impossible to scroll to."""
+
+    def test_detail_body_is_not_centred_with_justify_content(self):
+        from pathlib import Path
+        css = (Path(__file__).parent / 'static' / 'core' / 'styles.css').read_text(encoding='utf8')
+        rules = [line for line in css.splitlines() if '#screen-detail .detail-body{' in line.replace(' {', '{')]
+        self.assertTrue(rules)
+        for line in rules:
+            self.assertNotIn('justify-content:center', line.replace(' ', ''))
